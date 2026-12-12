@@ -1,6 +1,6 @@
-import { GoogleGenAI, HarmBlockThreshold, HarmCategory, FinishReason } from '@google/genai';
+import { GoogleGenAI, HarmBlockThreshold, HarmCategory, FinishReason, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
-import type { TranslateResult } from '@/domain/types';
+import type { Profile, TranslateResult } from '@/domain/types';
 import {
   SHARED_WANT_RESPONSE_SCHEMA,
   SHARED_WANT_SYSTEM,
@@ -31,6 +31,16 @@ const translateSchema = z.object({
     }),
   ),
 });
+
+const PROFILE_LABEL = /^\s*-?\s*나는 (이런 말에 상처받아요|이렇게 말하면 잘 들려요)\s*:\s*/;
+
+/** 모델이 프롬프트의 안내 문구까지 인용해도 프로필 문장만 남긴다. */
+function cleanProfileBasis(basis: string | null, profile: Profile): string | null {
+  if (basis === null) return null;
+  for (const p of [profile.hurtBy, profile.hearWell]) if (p && basis.includes(p)) return p;
+  const stripped = basis.replace(PROFILE_LABEL, '').trim();
+  return stripped === '' ? null : stripped;
+}
 
 const sharedWantSchema = z.object({ shared_want: z.string().trim().min(1).max(120) });
 
@@ -82,7 +92,7 @@ export function createGeminiAi(opts: { generate: GenerateFn; model: string }): A
                 original: c.original,
                 replacement: c.replacement_or_null,
                 reason: c.reason,
-                profileBasis: c.profile_basis_or_null,
+                profileBasis: cleanProfileBasis(c.profile_basis_or_null, input.recipientProfile),
               })),
             },
           };
@@ -125,6 +135,9 @@ export const SAFETY_SETTINGS = [
   { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
 ];
 
+/** 기본 생각 단계는 Flash에서 8~10초가 걸린다. LOW는 약 3초이고 번역 품질과 안전 판단이 같았다. */
+export const THINKING_CONFIG = { thinkingLevel: ThinkingLevel.LOW };
+
 export function geminiGenerateFn(apiKey: string): GenerateFn {
   const ai = new GoogleGenAI({ apiKey });
   return async ({ model, systemInstruction, prompt, schema }) => {
@@ -136,6 +149,7 @@ export function geminiGenerateFn(apiKey: string): GenerateFn {
         responseMimeType: 'application/json',
         responseJsonSchema: schema,
         safetySettings: SAFETY_SETTINGS,
+        thinkingConfig: THINKING_CONFIG,
       },
     });
     const blockedBySafety = isProviderBlocked(res);

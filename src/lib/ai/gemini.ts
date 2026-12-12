@@ -1,4 +1,4 @@
-import { GoogleGenAI, HarmBlockThreshold, HarmCategory, FinishReason } from '@google/genai';
+import { GoogleGenAI, HarmBlockThreshold, HarmCategory, FinishReason, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 import type { Profile, TranslateResult } from '@/domain/types';
 import {
@@ -135,6 +135,9 @@ export const SAFETY_SETTINGS = [
   { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
 ];
 
+/** 기본 생각 단계는 Flash에서 8~10초가 걸린다. LOW는 약 3초이고 번역 품질과 안전 판단이 같았다. */
+export const THINKING_CONFIG = { thinkingLevel: ThinkingLevel.LOW };
+
 export function geminiGenerateFn(apiKey: string): GenerateFn {
   const ai = new GoogleGenAI({ apiKey });
   return async ({ model, systemInstruction, prompt, schema }) => {
@@ -146,6 +149,7 @@ export function geminiGenerateFn(apiKey: string): GenerateFn {
         responseMimeType: 'application/json',
         responseJsonSchema: schema,
         safetySettings: SAFETY_SETTINGS,
+        thinkingConfig: THINKING_CONFIG,
       },
     });
     const blockedBySafety = isProviderBlocked(res);

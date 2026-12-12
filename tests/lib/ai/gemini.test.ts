@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
-import { HarmBlockThreshold, HarmCategory } from '@google/genai';
-import { createGeminiAi, isProviderBlocked, SAFETY_SETTINGS } from '@/lib/ai/gemini';
+import { HarmBlockThreshold, HarmCategory, ThinkingLevel } from '@google/genai';
+import { createGeminiAi, isProviderBlocked, SAFETY_SETTINGS, THINKING_CONFIG } from '@/lib/ai/gemini';
 import { AiUnavailableError, type TranslateInput } from '@/lib/ai/types';
 
 const input: TranslateInput = {
@@ -195,5 +195,11 @@ describe('profileBasis 정리', () => {
   test('null과 빈 근거는 null', async () => {
     expect(await basisOf(null)).toBeNull();
     expect(await basisOf('나는 이런 말에 상처받아요: ')).toBeNull();
+  });
+});
+
+describe('THINKING_CONFIG', () => {
+  test('응답 지연을 줄이려고 생각 단계를 LOW로 둔다', () => {
+    expect(THINKING_CONFIG).toEqual({ thinkingLevel: ThinkingLevel.LOW });
   });
 });

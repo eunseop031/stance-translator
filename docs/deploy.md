@@ -77,7 +77,7 @@ npm test                     # 가짜 AI와 메모리 저장소로 도는 전체
   curl -s "$BASE/api/rooms/$ROOM_ID" -H "x-participant-token: $TOKEN_A"
   ```
   기대: 두 번째 응답의 `stage`가 `waiting_join`.
-- [ ] **5. 브라우저 두 창, 실시간**
+- [x] **5. 브라우저 두 창, 실시간** (2026-12-13: Realtime으로 1초 안에 바뀜. 폴링 대체 경로는 브라우저로 확인하지 않음, 자동 테스트로만 검증)
   창 둘로 같은 방에 A와 B로 들어가 한쪽이 단계를 넘기면 다른 쪽이 새로고침 없이 바뀌는지 본다.
   Supabase Realtime을 끈 상태(또는 `NEXT_PUBLIC_SUPABASE_*`를 비운 빌드)에서는 4초 안에 폴링으로 바뀌어야 한다.
 - [ ] **6. 375px 폭 말버릇 거울**

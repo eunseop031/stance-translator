@@ -323,6 +323,19 @@ describe('행동', () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
+  test('concurrent approvals deliver once and call sharedWant exactly once', async () => {
+    const { svc, ai } = setup();
+    const { roomId, tA, tB } = await writingRoom(svc);
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A' });
+    await svc.act(roomId, tB, { type: 'submitStance', text: 'B' });
+    await Promise.all([svc.act(roomId, tA, { type: 'approve' }), svc.act(roomId, tB, { type: 'approve' })]);
+    const a = await svc.view(roomId, tA);
+    const b = await svc.view(roomId, tB);
+    expect([a.stage, b.stage]).toEqual(['delivered', 'delivered']);
+    expect(a.sharedWant).toBe('둘 다 서로를 아껴요');
+    expect(ai.calls.sharedWant).toHaveLength(1);
+  });
+
   test('sharedWant failure still delivers', async () => {
     const { svc, ai } = setup();
     ai.sharedWantImpl = async () => {

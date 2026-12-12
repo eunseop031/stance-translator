@@ -14,6 +14,10 @@ export const COPY = {
   talkMoreNotice: '보낸 사람에게 이 구절과 질문이 표시돼요',
   supplementDeclined: '상대가 원래 표현을 유지했어요',
   commonGround: '둘 다 원하는 것',
-  hotlines: ['여성긴급전화 1366', '자살예방상담 109', '경찰 112'],
+  hotlines: [
+    { label: '여성긴급전화 1366', tel: '1366' },
+    { label: '자살예방상담 109', tel: '109' },
+    { label: '경찰 112', tel: '112' },
+  ],
   profileBasis: (profileBasis: string) => `(상대 프로필: "${profileBasis}")`,
 } as const;

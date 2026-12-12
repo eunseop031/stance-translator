@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MirrorReview } from '@/components/MirrorReview';
 import { DEMO_RESPONSES, DEMO_SCRIPT, normalizeKey } from '@/lib/ai/demo-script';
+import { ApiError } from '@/client/api';
 import type { Draft } from '@/domain/types';
 
 afterEach(cleanup);
@@ -45,12 +46,40 @@ test('kept phrase shows label instead of button; approve calls onApprove', () =>
   expect(onApprove).toHaveBeenCalled();
 });
 
-test('busy disables buttons; failure shows retry message and keeps screen', async () => {
-  const { rerender } = render(
-    <MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={() => {}} busy />,
-  );
+test('externally busy disables all buttons', () => {
+  render(<MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={() => {}} busy />);
   for (const b of screen.getAllByRole('button')) expect((b as HTMLButtonElement).disabled).toBe(true);
+});
+
+test('retranslate pending shows label and disables all; approve pending does not show it', async () => {
+  let release: () => void = () => {};
+  const slow = () => new Promise<void>((r) => (release = r));
+  const { rerender } = render(<MirrorReview draft={draft()} onApprove={slow} onRetranslate={() => {}} busy={false} />);
+  fireEvent.click(screen.getByRole('button', { name: '승인' }));
+  expect(screen.queryByText('번역하고 있어요…')).toBeNull();
+  for (const b of screen.getAllByRole('button')) expect((b as HTMLButtonElement).disabled).toBe(true);
+  release();
+  await waitFor(() => expect((screen.getByRole('button', { name: '승인' }) as HTMLButtonElement).disabled).toBe(false));
+  rerender(<MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={slow} busy={false} />);
+  fireEvent.click(screen.getByRole('button', { name: '다시 번역' }));
   expect(screen.getByText('번역하고 있어요…')).toBeTruthy();
+  for (const b of screen.getAllByRole('button')) expect((b as HTMLButtonElement).disabled).toBe(true);
+  release();
+  await screen.findByRole('button', { name: '다시 번역' });
+});
+
+test('ai_unavailable shows retry message exactly', async () => {
+  render(
+    <MirrorReview draft={draft()} onApprove={() => Promise.reject(new ApiError('ai_unavailable'))} onRetranslate={() => {}} busy={false} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '승인' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('잠시 후 다시 시도해 주세요');
+});
+
+test('failure keeps screen', async () => {
+  const { rerender } = render(
+    <MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={() => {}} busy={false} />,
+  );
   rerender(
     <MirrorReview
       draft={draft()}

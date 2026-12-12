@@ -21,14 +21,19 @@ function changeLine(c: Change): string {
 /** 말버릇 거울. 입장 검토와 보충 설명 검토에 함께 쓴다. */
 export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<null | 'approve' | 'retranslate'>(null);
+  const disabled = busy || pending !== null;
   const { changes } = draft.translation;
 
-  async function run(fn: () => void | Promise<void>) {
+  async function run(kind: 'approve' | 'retranslate', fn: () => void | Promise<void>) {
     setError(null);
+    setPending(kind);
     try {
       await fn();
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setPending(null);
     }
   }
 
@@ -59,8 +64,8 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
         <section>
           <h2 className="text-sm font-medium opacity-60">바뀐 부분</h2>
           <ul className="flex flex-col gap-2 text-sm">
-            {changes.map((c) => (
-              <li key={c.original}>
+            {changes.map((c, i) => (
+              <li key={`${i}:${c.original}`}>
                 <p>{changeLine(c)}</p>
                 {c.profileBasis && <p className="pl-3 opacity-70">{COPY.profileBasis(c.profileBasis)}</p>}
                 {draft.keepPhrases.includes(c.original) ? (
@@ -69,8 +74,8 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
                   <button
                     type="button"
                     className={`${btnSub} mt-1`}
-                    disabled={busy}
-                    onClick={() => void run(() => onRetranslate(c.original))}
+                    disabled={disabled}
+                    onClick={() => void run('retranslate', () => onRetranslate(c.original))}
                   >
                     {COPY.keepMyMeaning(c.original)}
                   </button>
@@ -82,11 +87,11 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
       )}
       {error && <p role="alert">{error}</p>}
       <div className="flex gap-2">
-        <button type="button" className={btn} disabled={busy} onClick={() => void run(onApprove)}>
+        <button type="button" className={btn} disabled={disabled} onClick={() => void run('approve', onApprove)}>
           {COPY.approve}
         </button>
-        <button type="button" className={btnSub} disabled={busy} onClick={() => void run(() => onRetranslate())}>
-          {busy ? '번역하고 있어요…' : COPY.retranslate}
+        <button type="button" className={btnSub} disabled={disabled} onClick={() => void run('retranslate', () => onRetranslate())}>
+          {pending === 'retranslate' ? '번역하고 있어요…' : COPY.retranslate}
         </button>
       </div>
     </div>

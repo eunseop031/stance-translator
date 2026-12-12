@@ -1,37 +1,58 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { RoomView } from '@/domain/view';
 import { fetchView, ApiError } from './api';
 
 const POLL_MS = 4000;
 
+let browserClient: SupabaseClient | null = null;
+function getBrowserClient(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  browserClient ??= createClient(url, key, { auth: { persistSession: false } });
+  return browserClient;
+}
+
 export function useRoomView(roomId: string, token: string | null) {
   const [view, setViewState] = useState<RoomView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
+  const seq = useRef(0);
+  const terminal = useRef(false);
 
   const refresh = useCallback(() => {
-    if (!token) return;
+    if (!token || terminal.current) return;
+    // 더 늦게 시작한 요청이나 setView가 있으면 이 결과는 오래된 것이라 버린다
+    const mine = ++seq.current;
     fetchView(roomId, token).then(
       (v) => {
-        if (!alive.current) return;
+        if (!alive.current || mine !== seq.current) return;
         setViewState(v);
         setError(null);
       },
       (e) => {
-        if (alive.current) setError(e instanceof ApiError ? e.code : 'internal');
+        if (!alive.current || mine !== seq.current) return;
+        const code = e instanceof ApiError ? e.code : 'internal';
+        if (code === 'not_found' || code === 'forbidden') terminal.current = true;
+        setError(code);
       },
     );
   }, [roomId, token]);
 
   const setView = useCallback((v: RoomView) => {
+    seq.current++;
     setViewState(v);
     setError(null);
   }, []);
 
   useEffect(() => {
     alive.current = true;
+    terminal.current = false;
+    // 토큰이 바뀌면 이전 토큰의 오류를 지운다
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setError(null);
     if (!token) return;
     refresh();
 
@@ -43,12 +64,10 @@ export function useRoomView(roomId: string, token: string | null) {
     };
     document.addEventListener('visibilitychange', onVisible);
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     let cleanupRealtime: (() => void) | null = null;
-    if (url && key) {
-      try {
-        const client = createClient(url, key);
+    try {
+      const client = getBrowserClient();
+      if (client) {
         const channel = client
           .channel(`room:${roomId}`)
           .on('broadcast', { event: 'changed' }, () => refresh())
@@ -56,9 +75,9 @@ export function useRoomView(roomId: string, token: string | null) {
         cleanupRealtime = () => {
           void client.removeChannel(channel);
         };
-      } catch {
-        // 실시간을 쓸 수 없으면 폴링만 쓴다
       }
+    } catch {
+      // 실시간을 쓸 수 없으면 폴링만 쓴다
     }
 
     return () => {

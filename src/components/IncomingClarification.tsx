@@ -36,7 +36,15 @@ export function IncomingClarification({ view, incoming, act, demo }: Props) {
 
   let body;
   if (incoming.myBlocked) {
-    body = <BlockedNotice rewritesLeft={view.rewritesLeft} onRewrite={submitSupplement} />;
+    body = (
+      <div className="flex flex-col gap-3">
+        <BlockedNotice kind="supplement" rewritesLeft={view.rewritesLeft} onRewrite={submitSupplement} />
+        <button type="button" className={btnSub} disabled={busy} onClick={() => void guarded({ type: 'declineClarification' })}>
+          원래 표현 유지
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </div>
+    );
   } else if (incoming.status === 'reviewing' && incoming.draft) {
     body = (
       <MirrorReview

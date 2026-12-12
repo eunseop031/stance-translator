@@ -2,7 +2,15 @@
 import { COPY } from '@/lib/copy';
 import { TextForm } from './TextForm';
 
-export function BlockedNotice({ rewritesLeft, onRewrite }: { rewritesLeft: number; onRewrite: (text: string) => Promise<void> }) {
+export function BlockedNotice({
+  kind = 'stance',
+  rewritesLeft,
+  onRewrite,
+}: {
+  kind?: 'stance' | 'supplement';
+  rewritesLeft: number;
+  onRewrite: (text: string) => Promise<void>;
+}) {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-medium">이 글은 전달하지 않았어요</h2>
@@ -17,7 +25,7 @@ export function BlockedNotice({ rewritesLeft, onRewrite }: { rewritesLeft: numbe
         ))}
       </ul>
       {rewritesLeft > 0 && (
-        <TextForm label="입장을 다시 적어 주세요" maxLength={1000} onSubmit={onRewrite} />
+        <TextForm label={kind === 'supplement' ? '설명을 다시 적어 주세요' : '입장을 다시 적어 주세요'} maxLength={1000} onSubmit={onRewrite} />
       )}
     </div>
   );

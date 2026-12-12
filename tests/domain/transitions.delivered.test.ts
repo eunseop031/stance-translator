@@ -40,6 +40,13 @@ describe('requestClarification', () => {
       supplement: null,
     });
   });
+  test('resets both reveal consents', () => {
+    const consented = consentReveal(deliveredRoom(), 'A');
+    expect(consented.participants.A.revealConsent).toBe(true);
+    const r = requestClarification(consented, 'B', 'A의', '왜요?');
+    expect(r.participants.A.revealConsent).toBe(false);
+    expect(r.participants.B!.revealConsent).toBe(false);
+  });
   test('clarification only once per receiver', () => {
     const r = requestClarification(deliveredRoom(), 'B', 'A의', '왜요?');
     expect(code(() => requestClarification(r, 'B', 'A의', '또?'))).toBe('invalid_state');
@@ -108,6 +115,12 @@ describe('declineClarification', () => {
     expect(code(() => declineClarification(clarifyingRoom('reviewing'), 'A'))).toBe('invalid_state');
     expect(code(() => declineClarification(r, 'A'))).toBe('invalid_state');
     expect(code(() => declineClarification(deliveredRoom(), 'A'))).toBe('invalid_state');
+  });
+  test('decline clears the sender blocked flag', () => {
+    const room = clarifyingRoom();
+    room.participants.A.blocked = true;
+    const r = declineClarification(room, 'A');
+    expect(r.participants.A.blocked).toBe(false);
   });
   test('requires delivered phase', () => {
     const closed = { ...clarifyingRoom(), phase: 'closed' as const };

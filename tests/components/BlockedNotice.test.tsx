@@ -14,3 +14,10 @@ test('BlockedNotice lists 1366, 109, 112 and hides form when no rewrites left', 
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.getAllByRole('link')).toHaveLength(3);
 });
+
+test('BlockedNotice labels the rewrite form by kind', () => {
+  const { rerender } = render(<BlockedNotice rewritesLeft={1} onRewrite={async () => {}} />);
+  expect(screen.getByLabelText('입장을 다시 적어 주세요')).toBeTruthy();
+  rerender(<BlockedNotice kind="supplement" rewritesLeft={1} onRewrite={async () => {}} />);
+  expect(screen.getByLabelText('설명을 다시 적어 주세요')).toBeTruthy();
+});

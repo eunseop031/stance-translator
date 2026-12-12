@@ -176,7 +176,13 @@ export function requestClarification(
     status: 'awaiting_sender',
     supplement: null,
   };
-  return withParticipant(room, side, { ...me, clarification });
+  // 새 질문이 생기면 이전에 한 공개 동의는 무효로 한다 (보충 원문이 함께 공개될 수 있어서)
+  const reset = (room2: Room, s: Side) => {
+    const p = room2.participants[s];
+    return p ? withParticipant(room2, s, { ...p, revealConsent: false }) : room2;
+  };
+  const withClarification = withParticipant(room, side, { ...me, clarification });
+  return reset(reset(withClarification, 'A'), 'B');
 }
 
 export function recordSupplementResult(
@@ -218,10 +224,11 @@ export function declineClarification(room: Room, senderSide: Side): Room {
   if (!c || c.status !== 'awaiting_sender') {
     throw new DomainError('invalid_state', '거절할 요청이 없어요');
   }
-  return withParticipant(room, receiverSide, {
+  const declined = withParticipant(room, receiverSide, {
     ...receiver,
     clarification: { ...c, status: 'declined' },
   });
+  return withParticipant(declined, senderSide, { ...requireParticipant(declined, senderSide), blocked: false });
 }
 
 export function consentReveal(room: Room, side: Side): Room {

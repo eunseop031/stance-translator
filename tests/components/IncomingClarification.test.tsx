@@ -97,3 +97,10 @@ test('demo example fill hidden for A', () => {
   fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
   expect(screen.queryByRole('button', { name: '예시 채우기' })).toBeNull();
 });
+
+test('blocked supplement still offers keeping the original expression', () => {
+  const act = vi.fn().mockResolvedValue(undefined);
+  render(<Delivered view={view({ incoming: inc({ myBlocked: true }) })} act={act} />);
+  fireEvent.click(screen.getByRole('button', { name: '원래 표현 유지' }));
+  expect(act).toHaveBeenCalledWith({ type: 'declineClarification' });
+});

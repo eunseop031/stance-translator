@@ -31,3 +31,17 @@ export function roomInPhase(phase: Extract<Phase, 'created' | 'profiling' | 'wri
   }
   return room;
 }
+
+/** 두 사람 모두 번역된 입장이 있는(미승인) writing 방. */
+export function writingRoomWithStances(): Room {
+  const room = roomInPhase('writing');
+  const draft = (original: string) => ({
+    original,
+    translation: { text: `번역:${original}`, changes: [] },
+    keepPhrases: [],
+    approved: false,
+  });
+  room.participants.A.stance = draft('A의 글');
+  room.participants.B!.stance = draft('B의 글');
+  return room;
+}

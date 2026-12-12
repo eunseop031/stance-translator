@@ -28,12 +28,12 @@ test('MirrorReview shows reasons and profile basis', () => {
   expect([...container.querySelectorAll('mark')].map((m) => m.textContent)).toContain('이기적이야');
 });
 
-test('keep button calls onRetranslate with phrase', () => {
+test('keep button calls onRetranslate with phrase', async () => {
   const onRetranslate = vi.fn();
   render(<MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={onRetranslate} busy={false} />);
   fireEvent.click(screen.getByRole('button', { name: '"이기적이야" 부분은 내 뜻을 살려줘' }));
   expect(onRetranslate).toHaveBeenCalledWith('이기적이야');
-  fireEvent.click(screen.getByRole('button', { name: '다시 번역' }));
+  fireEvent.click(await screen.findByRole('button', { name: '다시 번역' }));
   expect(onRetranslate).toHaveBeenLastCalledWith();
 });
 

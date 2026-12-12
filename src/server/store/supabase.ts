@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Room } from '@/domain/types';
-import { ROOM_TTL_MS, type RoomStore } from './types';
+import { ROOM_TTL_MS } from '@/domain/transitions';
+import type { RoomStore } from './types';
 
 function check(error: { message: string } | null): void {
   if (error) throw new Error(error.message);

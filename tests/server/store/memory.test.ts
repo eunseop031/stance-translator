@@ -35,3 +35,14 @@ describe('memory store 격리', () => {
     expect(await store.removeExpired(now)).toBe(1);
   });
 });
+
+describe('memory store 만료 개수', () => {
+  test('25시간 전 방 하나만 지우고 개수 1을 돌려준다', async () => {
+    const store = createMemoryStore();
+    const now = new Date();
+    const base = roomInPhase('writing');
+    await store.insert({ ...base, id: 'old', createdAt: new Date(now.getTime() - 25 * 3600_000).toISOString() });
+    await store.insert({ ...base, id: 'fresh', createdAt: new Date(now.getTime() - 3600_000).toISOString() });
+    expect(await store.removeExpired(now)).toBe(1);
+  });
+});

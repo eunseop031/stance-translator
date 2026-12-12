@@ -15,4 +15,3 @@ export interface RoomStore {
   removeExpired(now: Date): Promise<number>;
 }
 
-export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;

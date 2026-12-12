@@ -242,8 +242,8 @@ export function setSharedWant(room: Room, text: string): Room {
   return { ...room, sharedWant: text };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
 export function isExpired(room: Room, now: Date): boolean {
-  return now.getTime() - new Date(room.createdAt).getTime() >= DAY_MS;
+  return now.getTime() - new Date(room.createdAt).getTime() >= ROOM_TTL_MS;
 }

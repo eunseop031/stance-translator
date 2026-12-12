@@ -1,5 +1,6 @@
 import type { Room } from '@/domain/types';
-import { ROOM_TTL_MS, type RoomStore, type StoredRoom } from './types';
+import { ROOM_TTL_MS } from '@/domain/transitions';
+import type { RoomStore, StoredRoom } from './types';
 
 export function createMemoryStore(): RoomStore {
   const rooms = new Map<string, StoredRoom>();

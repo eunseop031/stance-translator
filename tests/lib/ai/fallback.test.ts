@@ -81,6 +81,17 @@ describe('withDemoFallback', () => {
     expect(supplement).toEqual({ safety: 'ok', translation: DEMO_RESPONSES.translations[keyS] });
   });
 
+  test('mutating a returned translation does not affect the next lookup', async () => {
+    const client = withDemoFallback(failingClient());
+    const first = await client.translate(inputFor(DEMO_SCRIPT.A.stance));
+    if (first.safety !== 'ok') throw new Error('expected ok');
+    first.translation.text = '변조';
+    first.translation.changes.pop();
+    const second = await client.translate(inputFor(DEMO_SCRIPT.A.stance));
+    expect(second).toEqual({ safety: 'ok', translation: DEMO_RESPONSES.translations[keyA] });
+    expect(DEMO_RESPONSES.translations[keyA].changes).toHaveLength(3);
+  });
+
   test('on unavailable, non-demo text rethrows', async () => {
     const client = withDemoFallback(failingClient());
     await expect(client.translate(inputFor('다른 글'))).rejects.toBeInstanceOf(AiUnavailableError);

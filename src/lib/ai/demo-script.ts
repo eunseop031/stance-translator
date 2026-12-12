@@ -61,13 +61,13 @@ const translationA: Translation = {
 };
 
 const translationB: Translation = {
-  text: '나도 바빠서 그런 건데, 같은 얘기를 자꾸 들으니까 부담돼서 집에 오기 싫어.',
+  text: '나도 바빠서 그런 건데, 같은 얘기를 자꾸 들으니까 집에 오기 싫어.',
   changes: [
     {
       original: '매번 잔소리하니까',
-      replacement: '같은 얘기를 자꾸 들으니까 부담돼서',
-      reason: '상대의 행동을 깎아내리는 말 대신 내가 듣는 상황을 말했어요.',
-      profileBasis: A_PROFILE.hurtBy,
+      replacement: '같은 얘기를 자꾸 들으니까',
+      reason: '상대의 행동에 이름을 붙이는 말 대신 내가 듣는 상황을 말했어요.',
+      profileBasis: null,
     },
   ],
 };
@@ -96,6 +96,6 @@ export const DEMO_RESPONSES: {
   sharedWant: {
     translationFromA: translationA.text,
     translationFromB: translationB.text,
-    text: '둘 다 서로에게 부담이나 서운함 없이 편하게 지낼 수 있는 집을 바라고 있어요.',
+    text: '둘 다 집에서 서로 편하고 덜 서운하게 지내고 싶어해요.',
   },
 };

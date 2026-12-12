@@ -17,11 +17,12 @@ export function withDemoFallback(
         return await primary.translate(input);
       } catch (e) {
         if (!(e instanceof AiUnavailableError)) throw e;
-        const translation = Object.hasOwn(responses.translations, normalizeKey(input.original))
-          ? responses.translations[normalizeKey(input.original)]
+        const key = normalizeKey(input.original);
+        const stored = Object.hasOwn(responses.translations, key)
+          ? responses.translations[key]
           : undefined;
-        if (!translation) throw e;
-        return { safety: 'ok', translation };
+        if (!stored) throw e;
+        return { safety: 'ok', translation: structuredClone(stored) };
       }
     },
     async sharedWant(input) {

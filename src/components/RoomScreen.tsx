@@ -11,6 +11,7 @@ import { TextForm } from './TextForm';
 import { PartnerWaiting } from './PartnerWaiting';
 import { MirrorReview } from './MirrorReview';
 import { BlockedNotice } from './BlockedNotice';
+import { Delivered } from './Delivered';
 import { ClosedNotice } from './ClosedNotice';
 import { btn } from './ui';
 
@@ -114,13 +115,8 @@ export function RoomScreen({ roomId }: { roomId: string }) {
       return <PartnerWaiting partnerStage={view.partnerStage} />;
     case 'closed':
       return <ClosedNotice />;
-    default:
-      // delivered, revealed는 이후 작업에서 구현한다
-      return (
-        <div className="rounded-lg border border-foreground/30 p-4 text-center">
-          <p>준비 중</p>
-          <p className="text-sm opacity-60">{view.stage}</p>
-        </div>
-      );
+    case 'delivered':
+    case 'revealed':
+      return <Delivered view={view} act={run} />;
   }
 }

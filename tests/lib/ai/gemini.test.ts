@@ -163,3 +163,37 @@ describe('SAFETY_SETTINGS', () => {
     expect(t(HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT)).toBe(HarmBlockThreshold.BLOCK_ONLY_HIGH);
   });
 });
+
+describe('profileBasis 정리', () => {
+  const withBasis = (basis: string | null) =>
+    JSON.stringify({
+      safety: 'ok',
+      blocked_category: null,
+      translation: '번역',
+      changes: [{ original: '맨날', replacement_or_null: null, reason: 'r', profile_basis_or_null: basis }],
+    });
+  const profiled: TranslateInput = {
+    ...input,
+    recipientProfile: { hurtBy: '성격을 지적받으면 마음이 닫혀요', hearWell: '상황을 차분하게 설명해 주면 잘 들려요' },
+  };
+  const basisOf = async (basis: string | null) => {
+    const r = await createGeminiAi({ model: 'm', generate: gen(withBasis(basis)) }).translate(profiled);
+    if (r.safety !== 'ok') throw new Error('expected ok');
+    return r.translation.changes[0].profileBasis;
+  };
+
+  test('프롬프트 안내 문구가 붙어 오면 프로필 문장만 남긴다', async () => {
+    expect(await basisOf('나는 이런 말에 상처받아요: 성격을 지적받으면 마음이 닫혀요')).toBe('성격을 지적받으면 마음이 닫혀요');
+    expect(await basisOf('- 나는 이렇게 말하면 잘 들려요: 상황을 차분하게 설명해 주면 잘 들려요')).toBe(
+      '상황을 차분하게 설명해 주면 잘 들려요',
+    );
+  });
+  test('프로필 문장과 다르면 안내 문구만 떼고 그대로 둔다', async () => {
+    expect(await basisOf('나는 이런 말에 상처받아요: 성격 지적')).toBe('성격 지적');
+    expect(await basisOf('차분한 설명')).toBe('차분한 설명');
+  });
+  test('null과 빈 근거는 null', async () => {
+    expect(await basisOf(null)).toBeNull();
+    expect(await basisOf('나는 이런 말에 상처받아요: ')).toBeNull();
+  });
+});

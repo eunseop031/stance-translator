@@ -9,6 +9,9 @@ import { WaitingJoin } from './WaitingJoin';
 import { ProfileForm } from './ProfileForm';
 import { TextForm } from './TextForm';
 import { PartnerWaiting } from './PartnerWaiting';
+import { MirrorReview } from './MirrorReview';
+import { BlockedNotice } from './BlockedNotice';
+import { ClosedNotice } from './ClosedNotice';
 import { btn } from './ui';
 
 const NOT_FOUND = '방이 없거나 24시간이 지나 사라졌어요';
@@ -19,6 +22,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
   const [ready, setReady] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [busy, setBusy] = useState(false);
   const demo = useDemo();
   const { view, error, setView } = useRoomView(roomId, token);
 
@@ -63,6 +67,14 @@ export function RoomScreen({ roomId }: { roomId: string }) {
   const run = async (action: Action) => {
     setView(await act(roomId, token, action));
   };
+  const guarded = async (action: Action) => {
+    setBusy(true);
+    try {
+      await run(action);
+    } finally {
+      setBusy(false);
+    }
+  };
   const script = DEMO_SCRIPT[view.me];
 
   switch (view.stage) {
@@ -86,8 +98,24 @@ export function RoomScreen({ roomId }: { roomId: string }) {
           onSubmit={(text) => run({ type: 'submitStance', text })}
         />
       );
+    case 'review':
+      if (!view.myDraft) return null;
+      return (
+        <MirrorReview
+          draft={view.myDraft}
+          busy={busy}
+          onApprove={() => guarded({ type: 'approve' })}
+          onRetranslate={(keepPhrase) => guarded({ type: 'retranslate', keepPhrase })}
+        />
+      );
+    case 'blocked':
+      return <BlockedNotice rewritesLeft={view.rewritesLeft} onRewrite={(text) => run({ type: 'submitStance', text })} />;
+    case 'waiting_review':
+      return <PartnerWaiting partnerStage={view.partnerStage} />;
+    case 'closed':
+      return <ClosedNotice />;
     default:
-      // review, blocked, waiting_review, delivered, revealed, closed는 이후 작업에서 구현한다
+      // delivered, revealed는 이후 작업에서 구현한다
       return (
         <div className="rounded-lg border border-foreground/30 p-4 text-center">
           <p>준비 중</p>

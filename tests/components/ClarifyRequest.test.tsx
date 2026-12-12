@@ -41,3 +41,27 @@ test('tapping inside the range resets to one word', () => {
   fireEvent.click(screen.getByRole('button', { name: '신경' }));
   expect(screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(['신경']);
 });
+
+test('extending a range backwards selects the earlier words', () => {
+  const onSubmit = vi.fn();
+  render(<ClarifyRequest receivedText={TEXT} onSubmit={onSubmit} />);
+  fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
+  fireEvent.click(screen.getByRole('button', { name: '신경' }));
+  fireEvent.click(screen.getByRole('button', { name: '나' }));
+  fireEvent.change(screen.getByLabelText('질문'), { target: { value: '왜?' } });
+  fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
+  fireEvent.click(screen.getByRole('button', { name: '확인' }));
+  expect(onSubmit).toHaveBeenCalledWith('나 혼자만 신경', '왜?');
+});
+
+test('a phrase over 100 characters disables submit', () => {
+  const long = Array.from({ length: 30 }, () => '가나다라').join(' ');
+  render(<ClarifyRequest receivedText={long} onSubmit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
+  const words = screen.getAllByRole('button', { pressed: false });
+  fireEvent.click(words[0]);
+  fireEvent.click(words[words.length - 1]);
+  fireEvent.change(screen.getByLabelText('질문'), { target: { value: '왜?' } });
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect((screen.getByRole('button', { name: '더 얘기해 봐요' }) as HTMLButtonElement).disabled).toBe(true);
+});

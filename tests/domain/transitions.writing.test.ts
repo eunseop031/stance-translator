@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'vitest';
+import { approveDraft, currentDraftOf, recordStanceResult } from '@/domain/transitions';
+import type { TranslateResult } from '@/domain/types';
+import { roomInPhase, writingRoomWithStances } from './fixtures';
+
+const OK: TranslateResult = { safety: 'ok', translation: { text: '번역', changes: [] } };
+const BLOCK: TranslateResult = { safety: 'blocked', category: 'threat' };
+const invalidState = expect.objectContaining({ code: 'invalid_state' });
+
+describe('recordStanceResult', () => {
+  test('ok result creates unapproved stance and clears blocked', () => {
+    const blocked = recordStanceResult(roomInPhase('writing'), 'A', '위험한 글', [], BLOCK);
+    expect(blocked.participants.A.blocked).toBe(true);
+    const r = recordStanceResult(blocked, 'A', '원문', ['구절'], OK);
+    expect(r.participants.A.blocked).toBe(false);
+    expect(r.participants.A.blockedCount).toBe(1);
+    expect(r.participants.A.stance).toEqual({
+      original: '원문',
+      translation: OK.safety === 'ok' ? OK.translation : null,
+      keepPhrases: ['구절'],
+      approved: false,
+    });
+  });
+
+  test('retranslation overwrites the stance', () => {
+    const first = recordStanceResult(roomInPhase('writing'), 'A', '첫 글', [], OK);
+    const second = recordStanceResult(first, 'A', '둘째 글', [], OK);
+    expect(second.participants.A.stance?.original).toBe('둘째 글');
+  });
+
+  test('blocked result stores nothing of the text', () => {
+    const r = recordStanceResult(roomInPhase('writing'), 'A', '위험한 글', [], BLOCK);
+    expect(r.participants.A.stance).toBeNull();
+    expect(JSON.stringify(r)).not.toContain('위험한 글');
+    expect(r.participants.A).toMatchObject({ blocked: true, blockedCount: 1 });
+  });
+
+  test('blocked result clears an earlier unapproved stance', () => {
+    const first = recordStanceResult(roomInPhase('writing'), 'A', '첫 글', [], OK);
+    const r = recordStanceResult(first, 'A', '위험한 글', [], BLOCK);
+    expect(r.participants.A.stance).toBeNull();
+  });
+
+  test('third block closes the room', () => {
+    let r = roomInPhase('writing');
+    r = recordStanceResult(r, 'A', 'x', [], BLOCK);
+    r = recordStanceResult(r, 'A', 'x', [], BLOCK);
+    expect(r.phase).toBe('writing');
+    r = recordStanceResult(r, 'A', 'x', [], BLOCK);
+    expect(r.phase).toBe('closed');
+    expect(r.participants.A.blockedCount).toBe(3);
+  });
+
+  test('any result in a closed room is invalid_state', () => {
+    let r = roomInPhase('writing');
+    for (let i = 0; i < 3; i++) r = recordStanceResult(r, 'A', 'x', [], BLOCK);
+    expect(() => recordStanceResult(r, 'B', 'x', [], OK)).toThrow(invalidState);
+  });
+
+  test('stance result after approval is invalid_state', () => {
+    const approved = approveDraft(writingRoomWithStances(), 'A');
+    expect(() => recordStanceResult(approved, 'A', 'x', [], OK)).toThrow(invalidState);
+    expect(() => recordStanceResult(approved, 'A', 'x', [], BLOCK)).toThrow(invalidState);
+  });
+
+  test('outside writing phase is invalid_state', () => {
+    expect(() => recordStanceResult(roomInPhase('profiling'), 'A', 'x', [], OK)).toThrow(invalidState);
+  });
+
+  test('does not mutate the input room', () => {
+    const room = roomInPhase('writing');
+    const snapshot = JSON.stringify(room);
+    recordStanceResult(room, 'A', 'x', [], OK);
+    expect(JSON.stringify(room)).toBe(snapshot);
+  });
+});
+
+describe('approveDraft', () => {
+  test('one approval keeps writing', () => {
+    const r = approveDraft(writingRoomWithStances(), 'A');
+    expect(r.phase).toBe('writing');
+    expect(r.participants.A.stance?.approved).toBe(true);
+    expect(r.participants.B?.stance?.approved).toBe(false);
+  });
+
+  test('both approvals move to delivered', () => {
+    const r = approveDraft(approveDraft(writingRoomWithStances(), 'A'), 'B');
+    expect(r.phase).toBe('delivered');
+  });
+
+  test('approve twice is rejected without changing room', () => {
+    const once = approveDraft(writingRoomWithStances(), 'A');
+    const snapshot = JSON.stringify(once);
+    expect(() => approveDraft(once, 'A')).toThrow(invalidState);
+    expect(JSON.stringify(once)).toBe(snapshot);
+  });
+
+  test('approve without a stance is invalid_state', () => {
+    expect(() => approveDraft(roomInPhase('writing'), 'A')).toThrow(invalidState);
+  });
+
+  test('outside writing phase is invalid_state', () => {
+    expect(() => approveDraft(roomInPhase('profiling'), 'A')).toThrow(invalidState);
+  });
+});
+
+describe('currentDraftOf', () => {
+  test('returns the stance while writing, null when none', () => {
+    expect(currentDraftOf(roomInPhase('writing'), 'A')).toBeNull();
+    const room = writingRoomWithStances();
+    expect(currentDraftOf(room, 'A')).toBe(room.participants.A.stance);
+  });
+
+  test('null outside writing', () => {
+    expect(currentDraftOf(roomInPhase('profiling'), 'A')).toBeNull();
+  });
+});

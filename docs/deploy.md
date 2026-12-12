@@ -68,7 +68,8 @@ npm test                     # 가짜 AI와 메모리 저장소로 도는 전체
   전용 테스트 프로젝트를 쓴다(`removeExpired`가 오래된 행을 지운다).
   `SUPABASE_TEST_URL=https://xxxx.supabase.co SUPABASE_TEST_KEY=<service_role> npx vitest run tests/server/store/supabase.test.ts`
   기대: 모두 통과. 환경 변수가 없으면 건너뛰므로 "skipped"가 아닌 "passed"인지 본다.
-- [ ] **4. API 스모크(curl)**
+- [x] **4. API 스모크(curl)** (2026-12-12, 로컬+실제 Supabase·Gemini: 생성·조회·참가·토큰 없음 403·세 번째 참가 409, 입장 제출 후 B 응답에 원문 없음, broadcast 202)
+  Windows Git Bash에서는 `-d`로 한글을 보내면 CP949로 깨진다. 본문을 UTF-8 파일로 만들고 `--data-binary @file`로 보낸다.
   ```bash
   curl -s -X POST "$BASE/api/rooms" -H "content-type: application/json" \
     -d '{"relationship":{"kind":"friend","customLabel":null},"hierarchy":null}'

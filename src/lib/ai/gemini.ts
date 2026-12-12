@@ -57,7 +57,8 @@ export function createGeminiAi(opts: { generate: GenerateFn; model: string }): A
         if (res.text === null) throw new Retry('empty');
         return parse(res.text);
       } catch (e) {
-        if (!(e instanceof Retry) && !(e instanceof SyntaxError) && !(e instanceof z.ZodError)) throw e;
+        if (!(e instanceof Retry) && !(e instanceof SyntaxError) && !(e instanceof z.ZodError))
+          throw new AiUnavailableError('AI 응답을 처리하지 못했어요', { cause: e });
       }
     }
     throw new AiUnavailableError('AI 응답을 해석하지 못했어요');
@@ -101,6 +102,21 @@ export function createGeminiAi(opts: { generate: GenerateFn; model: string }): A
   };
 }
 
+const BLOCKING_FINISH_REASONS: string[] = [
+  FinishReason.SAFETY,
+  FinishReason.PROHIBITED_CONTENT,
+  FinishReason.BLOCKLIST,
+  FinishReason.SPII,
+];
+
+export function isProviderBlocked(res: {
+  promptFeedback?: { blockReason?: unknown } | null;
+  candidates?: { finishReason?: unknown }[] | null;
+}): boolean {
+  const reason = res.candidates?.[0]?.finishReason;
+  return !!res.promptFeedback?.blockReason || (typeof reason === 'string' && BLOCKING_FINISH_REASONS.includes(reason));
+}
+
 export function geminiGenerateFn(apiKey: string): GenerateFn {
   const ai = new GoogleGenAI({ apiKey });
   const categories = [
@@ -120,8 +136,7 @@ export function geminiGenerateFn(apiKey: string): GenerateFn {
         safetySettings: categories.map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH })),
       },
     });
-    const blockedBySafety =
-      !!res.promptFeedback?.blockReason || res.candidates?.[0]?.finishReason === FinishReason.SAFETY;
+    const blockedBySafety = isProviderBlocked(res);
     return { text: blockedBySafety ? null : (res.text ?? null), blockedBySafety };
   };
 }

@@ -28,4 +28,9 @@ ai.translate({
   keepPhrases: [],
   previousTranslation: null,
   clarification: null,
-}).then((r) => console.log(JSON.stringify(r, null, 2)));
+})
+  .then((r) => console.log(JSON.stringify(r, null, 2)))
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

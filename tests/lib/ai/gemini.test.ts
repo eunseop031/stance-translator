@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createGeminiAi } from '@/lib/ai/gemini';
+import { createGeminiAi, isProviderBlocked } from '@/lib/ai/gemini';
 import { AiUnavailableError, type TranslateInput } from '@/lib/ai/types';
 
 const input: TranslateInput = {
@@ -122,5 +122,33 @@ describe('sharedWant', () => {
     const ai = createGeminiAi({ model: 'm', generate });
     await expect(ai.sharedWant(swInput)).rejects.toBeInstanceOf(AiUnavailableError);
     expect(generate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('unexpected errors', () => {
+  test('non-parse error during parsing is wrapped as AiUnavailableError', async () => {
+    const generate = vi.fn().mockResolvedValue({
+      get text(): string {
+        throw new TypeError('unexpected');
+      },
+      blockedBySafety: false,
+    });
+    const ai = createGeminiAi({ model: 'm', generate });
+    const err = await ai.translate(input).catch((e) => e);
+    expect(err).toBeInstanceOf(AiUnavailableError);
+    expect((err as Error).cause).toBeInstanceOf(TypeError);
+  });
+});
+
+describe('isProviderBlocked', () => {
+  test('detects blockReason and blocking finish reasons', () => {
+    expect(isProviderBlocked({ promptFeedback: { blockReason: 'SAFETY' } })).toBe(true);
+    for (const f of ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'])
+      expect(isProviderBlocked({ candidates: [{ finishReason: f }] })).toBe(true);
+  });
+  test('passes normal responses', () => {
+    expect(isProviderBlocked({})).toBe(false);
+    expect(isProviderBlocked({ candidates: [{ finishReason: 'STOP' }] })).toBe(false);
+    expect(isProviderBlocked({ candidates: [{ finishReason: 'MAX_TOKENS' }] })).toBe(false);
   });
 });

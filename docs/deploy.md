@@ -64,7 +64,7 @@ npm test                     # 가짜 AI와 메모리 저장소로 도는 전체
 - [x] **2. 시연 대본 문구 비교** (2026-12-12: 실제 출력이 B 입장에 없는 요구를 지어내 프롬프트를 고쳤다. 예비 응답은 그대로 둔다. 바뀐 부분 목록이 번역문의 변화를 다 담지 못할 때가 있다)
   같은 스크립트로 시연 B 입장(`나도 바빠서 그런 건데 매번 잔소리하니까 집에 오기 싫어.`), A 보충(`어제도 내가 퇴근하고 와서 혼자 다 했잖아. 그때 좀 지쳤어.`), 둘 다 원하는 것 한 줄을 돌려 본다.
   `src/lib/ai/demo-script.ts`의 손으로 쓴 예비 응답과 비교해, 실제 출력이 더 낫다면 문구를 다듬는다. 고친 뒤 `npm test`가 통과해야 한다.
-- [ ] **3. Supabase 저장소 계약 테스트**
+- [x] **3. Supabase 저장소 계약 테스트** (2026-12-12: 7개 모두 passed)
   전용 테스트 프로젝트를 쓴다(`removeExpired`가 오래된 행을 지운다).
   `SUPABASE_TEST_URL=https://xxxx.supabase.co SUPABASE_TEST_KEY=<service_role> npx vitest run tests/server/store/supabase.test.ts`
   기대: 모두 통과. 환경 변수가 없으면 건너뛰므로 "skipped"가 아닌 "passed"인지 본다.

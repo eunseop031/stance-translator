@@ -39,3 +39,17 @@ test('stops polling after not_found', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
   vi.useRealTimers();
 });
+
+test('a fetch slower than the poll interval still gets applied', async () => {
+  vi.useFakeTimers();
+  const fetchMock = vi.fn(
+    () => new Promise<Response>((r) => setTimeout(() => r(new Response(JSON.stringify(viewOf('profile')))), 6000)),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const { result } = renderHook(() => useRoomView('r1', 'tok'));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(6500);
+  });
+  expect(result.current.view?.stage).toBe('profile');
+  vi.useRealTimers();
+});

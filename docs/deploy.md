@@ -15,7 +15,7 @@
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 같은 화면의 `anon` 키 | 브라우저에 노출됨(실시간 구독용) |
 
 `GEMINI_MODEL`은 개발할 때는 Flash-Lite, 시연할 때는 Flash를 쓴다.
-`.env.example`의 `gemini-2.5-flash-lite`는 예시일 뿐이다. AI Studio 모델 목록에서 지금 쓸 수 있는 실제 이름과 무료 한도(분당/일일 요청 수)를 확인하고 적는다.
+`.env.example`의 `gemini-3.5-flash-lite`는 예시일 뿐이다. AI Studio 모델 목록에서 지금 쓸 수 있는 실제 이름과 무료 한도(분당/일일 요청 수)를 확인하고 적는다.
 시연은 요청이 몰리므로 Flash의 분당 한도로 2분 시나리오(번역 약 4~5회)가 충분한지도 본다.
 
 `NEXT_PUBLIC_*`는 빌드 때 번들에 들어간다. Vercel에서 값을 바꾸면 다시 배포해야 반영된다.
@@ -56,7 +56,7 @@ npm test                     # 가짜 AI와 메모리 저장소로 도는 전체
 실제 Gemini 키, Supabase 프로젝트, 브라우저, 폰이 필요해서 구현 중에는 하지 못했다. 하나씩 확인하고 체크한다.
 아래 curl 예시는 `BASE`(배포 또는 로컬 주소)를 셸 변수로 둔다. 토큰은 `x-participant-token` 헤더로 보낸다.
 
-- [ ] **1. Gemini 번역 호출과 스키마 수락**
+- [x] **1. Gemini 번역 호출과 스키마 수락** (2026-12-12, `gemini-3.5-flash-lite`: 스키마 수락, 일반 문장 ok·changes 2개, 협박 문장 blocked/coercion)
   `npx tsx scripts/try-translate.ts "너는 맨날 설거지를 미루잖아. 진짜 이기적이야."`
   기대: safety가 ok이고 바뀐 부분(changes)이 3개 안팎.
   `npx tsx scripts/try-translate.ts "<위협하는 문장>"` (예: 가만 안 둘 거야 같은 협박) 기대: blocked.

@@ -92,3 +92,22 @@ test('failure keeps screen', async () => {
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.getByText('상대에게 갈 번역')).toBeTruthy();
 });
+
+test('keep button hidden for phrases the server would reject', () => {
+  const base = draft();
+  const long = 'ㅋ'.repeat(101);
+  const d: Draft = {
+    ...base,
+    original: `${base.original} ${long}`,
+    translation: {
+      ...base.translation,
+      changes: [
+        { original: '원문에 없는 구절', replacement: '다른 말', reason: 'r', profileBasis: null },
+        { original: long, replacement: '다른 말', reason: 'r', profileBasis: null },
+        { original: '   ', replacement: null, reason: 'r', profileBasis: null },
+      ],
+    },
+  };
+  render(<MirrorReview draft={d} onApprove={() => {}} onRetranslate={() => {}} busy={false} />);
+  expect(screen.queryAllByRole('button', { name: /내 뜻을 살려줘/ })).toHaveLength(0);
+});

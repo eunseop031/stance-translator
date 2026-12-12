@@ -23,6 +23,11 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<null | 'approve' | 'retranslate'>(null);
   const disabled = busy || pending !== null;
+  // 서버가 거절할 구절(원문에 없거나 길이 범위 밖)에는 버튼을 보이지 않는다
+  const canKeep = (phrase: string) => {
+    const len = phrase.trim().length;
+    return draft.original.includes(phrase) && len >= 1 && len <= 100;
+  };
   const { changes } = draft.translation;
 
   async function run(kind: 'approve' | 'retranslate', fn: () => void | Promise<void>) {
@@ -70,7 +75,7 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
                 {c.profileBasis && <p className="pl-3 opacity-70">{COPY.profileBasis(c.profileBasis)}</p>}
                 {draft.keepPhrases.includes(c.original) ? (
                   <p className="mt-1 opacity-70">내 뜻을 살렸어요</p>
-                ) : (
+                ) : canKeep(c.original) ? (
                   <button
                     type="button"
                     className={`${btnSub} mt-1`}
@@ -79,7 +84,7 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
                   >
                     {COPY.keepMyMeaning(c.original)}
                   </button>
-                )}
+                ) : null}
               </li>
             ))}
           </ul>

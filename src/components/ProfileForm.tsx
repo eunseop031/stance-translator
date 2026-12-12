@@ -1,0 +1,60 @@
+'use client';
+import { useState } from 'react';
+import { COPY } from '@/lib/copy';
+import type { Profile } from '@/domain/types';
+import { btn, btnSub, errorMessage, field } from './ui';
+
+interface Props {
+  onSubmit: (profile: Profile) => Promise<void>;
+  demoProfile?: Profile;
+}
+
+export function ProfileForm({ onSubmit, demoProfile }: Props) {
+  const [hurtBy, setHurtBy] = useState('');
+  const [hearWell, setHearWell] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSubmit({ hurtBy, hearWell });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <label className="flex flex-col gap-2 font-medium">
+        {COPY.profileHurtBy}
+        <textarea className={`${field} min-h-24 font-normal`} value={hurtBy} maxLength={200} disabled={busy}
+          onChange={(e) => setHurtBy(e.target.value)} />
+      </label>
+      <label className="flex flex-col gap-2 font-medium">
+        {COPY.profileHearWell}
+        <textarea className={`${field} min-h-24 font-normal`} value={hearWell} maxLength={200} disabled={busy}
+          onChange={(e) => setHearWell(e.target.value)} />
+      </label>
+      {demoProfile && (
+        <button type="button" className={btnSub} disabled={busy}
+          onClick={() => { setHurtBy(demoProfile.hurtBy); setHearWell(demoProfile.hearWell); }}>
+          예시 채우기
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button type="submit" className={btn} disabled={busy || hurtBy.trim() === '' || hearWell.trim() === ''}>
+        다음
+      </button>
+    </form>
+  );
+}

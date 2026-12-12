@@ -25,37 +25,41 @@ export function useRoomView(roomId: string, token: string | null) {
   const queued = useRef(false);
 
   const refresh = useCallback(() => {
-    if (!token || terminal.current) return;
-    // 진행 중인 요청이 있으면 겹쳐 시작하지 않고, 끝난 뒤 한 번 더 가져온다
-    if (inFlight.current) {
-      queued.current = true;
-      return;
-    }
-    inFlight.current = true;
-    // setView가 끼어들면 seq가 달라져 이 결과는 오래된 것이라 버린다
-    const mine = seq.current;
-    const done = () => {
-      inFlight.current = false;
-      if (queued.current && alive.current) {
-        queued.current = false;
-        refresh();
+    if (!token) return;
+    function run() {
+      if (terminal.current) return;
+      // 진행 중인 요청이 있으면 겹쳐 시작하지 않고, 끝난 뒤 한 번 더 가져온다
+      if (inFlight.current) {
+        queued.current = true;
+        return;
       }
-    };
-    fetchView(roomId, token).then(
-      (v) => {
-        done();
-        if (!alive.current || mine !== seq.current) return;
-        setViewState(v);
-        setError(null);
-      },
-      (e) => {
-        done();
-        if (!alive.current || mine !== seq.current) return;
-        const code = e instanceof ApiError ? e.code : 'internal';
-        if (code === 'not_found' || code === 'forbidden') terminal.current = true;
-        setError(code);
-      },
-    );
+      inFlight.current = true;
+      // setView가 끼어들면 seq가 달라져 이 결과는 오래된 것이라 버린다
+      const mine = seq.current;
+      const done = () => {
+        inFlight.current = false;
+        if (queued.current && alive.current) {
+          queued.current = false;
+          run();
+        }
+      };
+      fetchView(roomId, token!).then(
+        (v) => {
+          done();
+          if (!alive.current || mine !== seq.current) return;
+          setViewState(v);
+          setError(null);
+        },
+        (e) => {
+          done();
+          if (!alive.current || mine !== seq.current) return;
+          const code = e instanceof ApiError ? e.code : 'internal';
+          if (code === 'not_found' || code === 'forbidden') terminal.current = true;
+          setError(code);
+        },
+      );
+    }
+    run();
   }, [roomId, token]);
 
   const setView = useCallback((v: RoomView) => {

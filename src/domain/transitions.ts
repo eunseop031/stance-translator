@@ -1,5 +1,6 @@
 import { DomainError } from './errors';
 import type {
+  Clarification,
   Draft,
   Hierarchy,
   Participant,
@@ -87,6 +88,13 @@ export function submitProfile(room: Room, side: Side, profile: Profile): Room {
 
 const MAX_BLOCKS = 3;
 
+/** 거부 처리 공통: 보낸 사람에게 거부 표시와 누적 횟수를 반영하고, 한도에 닿으면 방을 닫는다. */
+function applyBlocked(room: Room, side: Side, me: Participant): Room {
+  const blockedCount = me.blockedCount + 1;
+  const next = withParticipant(room, side, { ...me, blocked: true, blockedCount });
+  return blockedCount >= MAX_BLOCKS ? { ...next, phase: 'closed' } : next;
+}
+
 export function recordStanceResult(
   room: Room,
   side: Side,
@@ -106,12 +114,24 @@ export function recordStanceResult(
     };
     return withParticipant(room, side, { ...me, stance, blocked: false });
   }
-  const blockedCount = me.blockedCount + 1;
-  const next = withParticipant(room, side, { ...me, stance: null, blocked: true, blockedCount });
-  return blockedCount >= MAX_BLOCKS ? { ...next, phase: 'closed' } : next;
+  return applyBlocked(room, side, { ...me, stance: null });
 }
 
 export function approveDraft(room: Room, side: Side): Room {
+  if (room.phase === 'delivered') {
+    const receiverSide = otherSide(side);
+    const receiver = requireParticipant(room, receiverSide);
+    const c = receiver.clarification;
+    if (!c || c.status !== 'reviewing' || !c.supplement) {
+      throw new DomainError('invalid_state', '승인할 보충 설명이 없어요');
+    }
+    const clarification: Clarification = {
+      ...c,
+      status: 'delivered',
+      supplement: { ...c.supplement, approved: true },
+    };
+    return withParticipant(room, receiverSide, { ...receiver, clarification });
+  }
   if (room.phase !== 'writing') throw new DomainError('invalid_state');
   const me = requireParticipant(room, side);
   if (!me.stance) throw new DomainError('invalid_state', '승인할 입장이 없어요');
@@ -121,8 +141,109 @@ export function approveDraft(room: Room, side: Side): Room {
   return both ? { ...next, phase: 'delivered' } : next;
 }
 
-/** 지금 내가 검토 중인 초안. 보충 설명 분기는 Task 3에서 추가한다. */
+/** 지금 내가 검토 중인 초안. */
 export function currentDraftOf(room: Room, side: Side): Draft | null {
-  if (room.phase !== 'writing') return null;
-  return requireParticipant(room, side).stance;
+  if (room.phase === 'writing') return requireParticipant(room, side).stance;
+  if (room.phase === 'delivered') {
+    const c = room.participants[otherSide(side)]?.clarification;
+    return c?.status === 'reviewing' ? c.supplement : null;
+  }
+  return null;
+}
+
+function requireDelivered(room: Room): void {
+  if (room.phase !== 'delivered') throw new DomainError('invalid_state');
+}
+
+/** side = 번역을 받는 사람. */
+export function requestClarification(
+  room: Room,
+  side: Side,
+  phrase: string,
+  question: string,
+): Room {
+  requireDelivered(room);
+  const me = requireParticipant(room, side);
+  if (me.clarification) throw new DomainError('invalid_state', '이미 물어봤어요');
+  const partnerText = requireParticipant(room, otherSide(side)).stance?.translation.text ?? '';
+  if (!phrase.trim() || !partnerText.includes(phrase)) {
+    throw new DomainError('invalid_input', '상대의 번역문에 있는 구절을 골라 주세요');
+  }
+  if (!question.trim()) throw new DomainError('invalid_input', '질문을 적어 주세요');
+  const clarification: Clarification = {
+    phrase,
+    question,
+    status: 'awaiting_sender',
+    supplement: null,
+  };
+  return withParticipant(room, side, { ...me, clarification });
+}
+
+export function recordSupplementResult(
+  room: Room,
+  senderSide: Side,
+  original: string,
+  keepPhrases: string[],
+  result: TranslateResult,
+): Room {
+  requireDelivered(room);
+  const sender = requireParticipant(room, senderSide);
+  const receiverSide = otherSide(senderSide);
+  const receiver = requireParticipant(room, receiverSide);
+  const c = receiver.clarification;
+  if (!c || (c.status !== 'awaiting_sender' && c.status !== 'reviewing')) {
+    throw new DomainError('invalid_state', '보충할 요청이 없어요');
+  }
+  if (result.safety === 'ok') {
+    const supplement: Draft = {
+      original,
+      translation: result.translation,
+      keepPhrases: [...keepPhrases],
+      approved: false,
+    };
+    const withSupplement = withParticipant(room, receiverSide, {
+      ...receiver,
+      clarification: { ...c, status: 'reviewing', supplement },
+    });
+    return withParticipant(withSupplement, senderSide, { ...sender, blocked: false });
+  }
+  return applyBlocked(room, senderSide, sender);
+}
+
+export function declineClarification(room: Room, senderSide: Side): Room {
+  requireDelivered(room);
+  const receiverSide = otherSide(senderSide);
+  const receiver = requireParticipant(room, receiverSide);
+  const c = receiver.clarification;
+  if (!c || c.status !== 'awaiting_sender') {
+    throw new DomainError('invalid_state', '거절할 요청이 없어요');
+  }
+  return withParticipant(room, receiverSide, {
+    ...receiver,
+    clarification: { ...c, status: 'declined' },
+  });
+}
+
+export function consentReveal(room: Room, side: Side): Room {
+  requireDelivered(room);
+  const me = requireParticipant(room, side);
+  const inProgress = (['A', 'B'] as const).some((s) => {
+    const status = room.participants[s]?.clarification?.status;
+    return status === 'awaiting_sender' || status === 'reviewing';
+  });
+  if (inProgress) throw new DomainError('invalid_state', '더 얘기해 보는 중이에요');
+  if (me.revealConsent) throw new DomainError('invalid_state', '이미 동의했어요');
+  const next = withParticipant(room, side, { ...me, revealConsent: true });
+  const both = next.participants.A.revealConsent && next.participants.B?.revealConsent;
+  return both ? { ...next, phase: 'revealed' } : next;
+}
+
+export function setSharedWant(room: Room, text: string): Room {
+  return { ...room, sharedWant: text };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function isExpired(room: Room, now: Date): boolean {
+  return now.getTime() - new Date(room.createdAt).getTime() >= DAY_MS;
 }

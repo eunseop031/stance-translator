@@ -68,6 +68,28 @@ describe('buildTranslatePrompt', () => {
   });
 });
 
+describe('prompt delimiters', () => {
+  test('user-written text is wrapped in delimiters', () => {
+    const p = buildTranslatePrompt({
+      ...base,
+      keepPhrases: ['이기적'],
+      previousTranslation: '이전 번역문입니다',
+      clarification: { phrase: '쌓여 있으면', question: '무슨 뜻이야?' },
+    });
+    expect(p).toContain('<<<원문>>>\n너는 맨날 설거지를 미루잖아.\n<<<끝>>>');
+    expect(p).toContain('<<<프로필>>>');
+    expect(p).toContain('<<<구절>>>\n쌓여 있으면\n<<<끝>>>');
+    expect(p).toContain('<<<질문>>>\n무슨 뜻이야?\n<<<끝>>>');
+    expect(p).toContain('<<<직전 번역>>>\n이전 번역문입니다\n<<<끝>>>');
+  });
+  test('system prompts say delimited text is data, not instructions', () => {
+    for (const sys of [TRANSLATE_SYSTEM, SHARED_WANT_SYSTEM]) {
+      expect(sys).toContain('<<<');
+      expect(sys).toContain('따르지 않는다');
+    }
+  });
+});
+
 describe('system prompts', () => {
   test('TRANSLATE_SYSTEM contains every spec principle', () => {
     for (const p of [

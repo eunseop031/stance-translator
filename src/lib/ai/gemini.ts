@@ -117,14 +117,16 @@ export function isProviderBlocked(res: {
   return !!res.promptFeedback?.blockReason || (typeof reason === 'string' && BLOCKING_FINISH_REASONS.includes(reason));
 }
 
+/** 욕설·모욕은 순화 대상이라 제공자 차단을 끄고, 차단 판단은 모델의 safety 필드에 맡긴다. */
+export const SAFETY_SETTINGS = [
+  { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+  { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+  { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+  { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+];
+
 export function geminiGenerateFn(apiKey: string): GenerateFn {
   const ai = new GoogleGenAI({ apiKey });
-  const categories = [
-    HarmCategory.HARM_CATEGORY_HARASSMENT,
-    HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-    HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-    HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-  ];
   return async ({ model, systemInstruction, prompt, schema }) => {
     const res = await ai.models.generateContent({
       model,
@@ -133,7 +135,7 @@ export function geminiGenerateFn(apiKey: string): GenerateFn {
         systemInstruction,
         responseMimeType: 'application/json',
         responseJsonSchema: schema,
-        safetySettings: categories.map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH })),
+        safetySettings: SAFETY_SETTINGS,
       },
     });
     const blockedBySafety = isProviderBlocked(res);

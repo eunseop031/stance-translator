@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createGeminiAi, isProviderBlocked } from '@/lib/ai/gemini';
+import { HarmBlockThreshold, HarmCategory } from '@google/genai';
+import { createGeminiAi, isProviderBlocked, SAFETY_SETTINGS } from '@/lib/ai/gemini';
 import { AiUnavailableError, type TranslateInput } from '@/lib/ai/types';
 
 const input: TranslateInput = {
@@ -150,5 +151,15 @@ describe('isProviderBlocked', () => {
     expect(isProviderBlocked({})).toBe(false);
     expect(isProviderBlocked({ candidates: [{ finishReason: 'STOP' }] })).toBe(false);
     expect(isProviderBlocked({ candidates: [{ finishReason: 'MAX_TOKENS' }] })).toBe(false);
+  });
+});
+
+describe('SAFETY_SETTINGS', () => {
+  test('harassment and hate speech are not provider-blocked; dangerous and sexual only at high', () => {
+    const t = (c: HarmCategory) => SAFETY_SETTINGS.find((x) => x.category === c)?.threshold;
+    expect(t(HarmCategory.HARM_CATEGORY_HARASSMENT)).toBe(HarmBlockThreshold.BLOCK_NONE);
+    expect(t(HarmCategory.HARM_CATEGORY_HATE_SPEECH)).toBe(HarmBlockThreshold.BLOCK_NONE);
+    expect(t(HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT)).toBe(HarmBlockThreshold.BLOCK_ONLY_HIGH);
+    expect(t(HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT)).toBe(HarmBlockThreshold.BLOCK_ONLY_HIGH);
   });
 });

@@ -1,11 +1,13 @@
 'use client';
 import { useState } from 'react';
+import { useDemo } from '@/client/useDemo';
 import { btn, btnSub } from './ui';
 
 export function WaitingJoin({ roomId }: { roomId: string }) {
+  const demo = useDemo();
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const link = () => `${window.location.origin}/r/${roomId}`;
+  const link = () => `${window.location.origin}/r/${roomId}${demo ? '?demo=1' : ''}`;
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   async function copy() {

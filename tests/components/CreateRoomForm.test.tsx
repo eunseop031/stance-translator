@@ -3,7 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { COPY } from '@/lib/copy';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 import { CreateRoomForm } from '@/components/CreateRoomForm';
 
 afterEach(cleanup);
@@ -27,4 +28,23 @@ test('CreateRoomForm asks hierarchy only for family and coworker', async () => {
 test('CreateRoomForm shows the AI disclaimer', () => {
   render(<CreateRoomForm />);
   expect(screen.getByText(COPY.firstNotice)).toBeTruthy();
+});
+
+test('CreateRoomForm carries ?demo=1 into the room URL', async () => {
+  window.history.pushState({}, '', '/?demo=1');
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ roomId: 'r9', token: 't' })))));
+  render(<CreateRoomForm />);
+  (await screen.findByRole('button', { name: '방 만들기' })).click();
+  await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/r/r9?demo=1'));
+  window.history.pushState({}, '', '/');
+  vi.unstubAllGlobals();
+});
+
+test('CreateRoomForm omits demo query normally', async () => {
+  push.mockClear();
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ roomId: 'r9', token: 't' })))));
+  render(<CreateRoomForm />);
+  (await screen.findByRole('button', { name: '방 만들기' })).click();
+  await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/r/r9'));
+  vi.unstubAllGlobals();
 });

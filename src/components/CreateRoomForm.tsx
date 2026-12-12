@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { COPY } from '@/lib/copy';
 import type { Hierarchy, RelationshipKind } from '@/domain/types';
 import { createRoom, saveToken } from '@/client/api';
+import { useDemo } from '@/client/useDemo';
 import { btn, errorMessage, field } from './ui';
 
 const KINDS: { kind: RelationshipKind; label: string }[] = [
@@ -21,6 +22,7 @@ const HIERARCHIES: { value: Hierarchy; label: string }[] = [
 
 export function CreateRoomForm() {
   const router = useRouter();
+  const demo = useDemo();
   const [kind, setKind] = useState<RelationshipKind>('couple');
   const [customLabel, setCustomLabel] = useState('');
   const [hierarchy, setHierarchy] = useState<Hierarchy>('equal');
@@ -39,7 +41,7 @@ export function CreateRoomForm() {
         hierarchy: needsHierarchy ? hierarchy : null,
       });
       saveToken(roomId, token);
-      router.push(`/r/${roomId}`);
+      router.push(demo ? `/r/${roomId}?demo=1` : `/r/${roomId}`);
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);

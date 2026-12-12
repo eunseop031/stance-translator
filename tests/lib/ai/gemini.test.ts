@@ -1,0 +1,126 @@
+import { describe, expect, test, vi } from 'vitest';
+import { createGeminiAi } from '@/lib/ai/gemini';
+import { AiUnavailableError, type TranslateInput } from '@/lib/ai/types';
+
+const input: TranslateInput = {
+  original: '너는 맨날 설거지를 미루잖아.',
+  recipientProfile: { hurtBy: 'a', hearWell: 'b' },
+  relationship: { kind: 'friend', customLabel: null },
+  hierarchy: null,
+  keepPhrases: [],
+  previousTranslation: null,
+  clarification: null,
+};
+
+const okJson = JSON.stringify({
+  safety: 'ok',
+  blocked_category: null,
+  translation: '설거지가 쌓여 있으면 서운했어.',
+  changes: [
+    { original: '맨날', replacement_or_null: null, reason: '과장', profile_basis_or_null: null },
+    { original: '미루잖아', replacement_or_null: '쌓여 있으면', reason: '상황', profile_basis_or_null: 'b' },
+  ],
+});
+
+const gen = (...texts: (string | null)[]) => {
+  const fn = vi.fn();
+  texts.forEach((t) => fn.mockResolvedValueOnce({ text: t, blockedBySafety: false }));
+  return fn;
+};
+
+describe('translate', () => {
+  test('parses ok response into camelCase changes', async () => {
+    const generate = gen(okJson);
+    const ai = createGeminiAi({ model: 'm', generate });
+    const r = await ai.translate(input);
+    expect(r).toEqual({
+      safety: 'ok',
+      translation: {
+        text: '설거지가 쌓여 있으면 서운했어.',
+        changes: [
+          { original: '맨날', replacement: null, reason: '과장', profileBasis: null },
+          { original: '미루잖아', replacement: '쌓여 있으면', reason: '상황', profileBasis: 'b' },
+        ],
+      },
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0][0].model).toBe('m');
+  });
+  test('maps model blocked response to category', async () => {
+    const ai = createGeminiAi({
+      model: 'm',
+      generate: gen(JSON.stringify({ safety: 'blocked', blocked_category: 'threat', translation: '', changes: [] })),
+    });
+    await expect(ai.translate(input)).resolves.toEqual({ safety: 'blocked', category: 'threat' });
+  });
+  test('blocked with null category falls back to other', async () => {
+    const ai = createGeminiAi({
+      model: 'm',
+      generate: gen(JSON.stringify({ safety: 'blocked', blocked_category: null, translation: '', changes: [] })),
+    });
+    await expect(ai.translate(input)).resolves.toEqual({ safety: 'blocked', category: 'other' });
+  });
+  test('treats provider safety block as blocked', async () => {
+    const ai = createGeminiAi({ model: 'm', generate: async () => ({ text: null, blockedBySafety: true }) });
+    await expect(ai.translate(input)).resolves.toEqual({ safety: 'blocked', category: 'other' });
+  });
+  test('empty translation is retried then unavailable', async () => {
+    const empty = JSON.stringify({ safety: 'ok', blocked_category: null, translation: '  ', changes: [] });
+    const generate = gen(empty, empty);
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.translate(input)).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+  test('invalid JSON then valid retries once and succeeds', async () => {
+    const generate = gen('not json', okJson);
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.translate(input)).resolves.toMatchObject({ safety: 'ok' });
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+  test('schema mismatch twice is unavailable', async () => {
+    const generate = gen('{"safety":"maybe"}', '{"safety":"maybe"}');
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.translate(input)).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+  test('null text is retried', async () => {
+    const generate = gen(null, null);
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.translate(input)).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+  test('thrown error is unavailable without retry', async () => {
+    const generate = vi.fn().mockRejectedValue(new Error('429'));
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.translate(input)).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sharedWant', () => {
+  const swInput = {
+    translationFromA: 'a',
+    translationFromB: 'b',
+    relationship: { kind: 'couple' as const, customLabel: null },
+  };
+  test('returns trimmed shared_want', async () => {
+    const ai = createGeminiAi({ model: 'm', generate: gen(JSON.stringify({ shared_want: ' 서로 존중받고 싶어요. ' })) });
+    await expect(ai.sharedWant(swInput)).resolves.toBe('서로 존중받고 싶어요.');
+  });
+  test('over 120 chars is unavailable', async () => {
+    const long = JSON.stringify({ shared_want: '가'.repeat(121) });
+    const generate = gen(long, long);
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.sharedWant(swInput)).rejects.toBeInstanceOf(AiUnavailableError);
+  });
+  test('safety block is unavailable', async () => {
+    const ai = createGeminiAi({ model: 'm', generate: async () => ({ text: null, blockedBySafety: true }) });
+    await expect(ai.sharedWant(swInput)).rejects.toBeInstanceOf(AiUnavailableError);
+  });
+  test('thrown error is unavailable without retry', async () => {
+    const generate = vi.fn().mockRejectedValue(new Error('net'));
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.sharedWant(swInput)).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+});

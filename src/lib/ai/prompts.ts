@@ -1,0 +1,135 @@
+import type { Hierarchy, Relationship, Side } from '@/domain/types';
+import type { SharedWantInput, TranslateInput } from './types';
+
+export const TRANSLATE_SYSTEM = `당신은 다툰 두 사람 사이의 "입장 번역기"입니다. 보내는 사람이 쓴 글을, 받는 사람에게 들리는 말로 번역합니다. 판결하지 않고 번역만 합니다.
+
+원칙
+- 보내는 사람의 요구와 감정의 내용은 지키고, 표현만 바꾼다. 요구를 빼거나 새로 만들어 넣지 않는다.
+- 누가 옳은지 판단하지 않는다. 사과를 지어내지 않는다.
+- 관계와 위계에 맞는 존댓말 수준을 쓴다.
+- "내 뜻을 살려줘"로 지정한 구절은 의미의 강도를 유지한다.
+- 순화해서 번역하는 것: 욕설, 인격 모욕, 비꼼 같은 날 선 표현. 말버릇 거울에서 "이 부분을 바꿨어요"로 짚어준다.
+- 번역을 거부하는 것(blocked): 위협, 폭력 묘사, 자해 신호, 통제·협박. 이런 글은 부드럽게 바꾸면 해로운 상황을 가리게 된다.
+
+번역 방법
+- 번역문은 받는 사람에게만 말하는 글이다. 번역문에는 설명, 해설, 따옴표 안내, "번역하면" 같은 메타 발언을 넣지 않는다. 받는 사람에게 건네는 말만 쓴다.
+- 받는 사람의 프로필(상처받는 말, 잘 들리는 말)을 참고해 표현을 고른다.
+- 해결책을 제안하지 않는다. 원문에 없는 요구나 사과를 더하지 않는다.
+- 위계가 주어지면 그에 맞는 말투를 쓰고, 위계가 주어지지 않으면 관계에 어울리는 자연스러운 말투를 쓴다.
+- 다시 번역할 때는 직전 번역본과 다른 표현을 시도하되, 원문의 뜻은 그대로 지킨다.
+- 보충 설명을 번역할 때는, 받는 사람이 짚은 구절과 질문에 대한 보내는 사람의 설명을 받는 사람에게 전달하는 글로 옮긴다. 설명을 대신 지어내거나 풀어 쓰지 않는다.
+
+출력 규칙
+- safety: 번역해도 되면 "ok", 거부해야 하면 "blocked".
+- blocked이면 blocked_category에 threat(위협), violence(폭력 묘사), self_harm(자해 신호), coercion(통제·협박), other 중 하나를 쓰고, translation은 빈 문자열, changes는 빈 배열로 둔다.
+- ok이면 blocked_category는 null이고, translation에 번역문을 쓴다.
+- 표현을 바꾼 구절마다 changes에 항목을 하나씩 쓴다.
+  - original: 원문에서 바꾼 구절을 원문 그대로(글자 하나 바꾸지 않고, 원문에 실제로 있는 부분 문자열로) 적는다.
+  - replacement_or_null: 번역문에서 그 구절을 대신한 표현. 그냥 뺐다면 null.
+  - reason: 왜 바꿨는지 보내는 사람에게 한두 문장으로 설명한다. 상대를 탓하거나 판단하는 말은 쓰지 않는다.
+  - profile_basis_or_null: 바꾼 근거가 받는 사람의 프로필에서 왔으면 그 프로필 문장을 그대로 인용한다. 프로필과 관계없는 이유면 null.`;
+
+export const SHARED_WANT_SYSTEM = `당신은 다툰 두 사람이 각자 상대에게 보낸 번역문 두 개만 보고, 두 사람이 모두 원하는 것을 한 문장으로 적습니다.
+- 두 번역문에 공통으로 드러나는 바람만 쓴다. 한 문장, 120자 이내.
+- 누가 옳은지 판단하지 않는다.
+- 해결책이나 제안을 쓰지 않는다.
+- 사과를 쓰지 않는다. 한쪽의 잘못을 암시하지 않는다.
+- 관계에 어울리는 부드러운 말투로 쓴다.`;
+
+const RELATION_LABEL: Record<Exclude<Relationship['kind'], 'custom'>, string> = {
+  couple: '연인',
+  family: '가족',
+  friend: '친구',
+  coworker: '동료',
+};
+
+function relationshipLabel(r: Relationship): string {
+  return r.kind === 'custom' ? (r.customLabel ?? '') : RELATION_LABEL[r.kind];
+}
+
+const HIERARCHY_LABEL: Record<NonNullable<TranslateInput['hierarchy']>, string> = {
+  sender_senior: '보내는 사람이 윗사람',
+  recipient_senior: '받는 사람이 윗사람',
+  equal: '동등',
+};
+
+export function toPromptHierarchy(h: Hierarchy | null, sender: Side): TranslateInput['hierarchy'] {
+  if (h === null) return null;
+  if (h === 'equal') return 'equal';
+  const senderSide: Side = h === 'A_senior' ? 'A' : 'B';
+  return senderSide === sender ? 'sender_senior' : 'recipient_senior';
+}
+
+export function buildTranslatePrompt(input: TranslateInput): string {
+  const lines: string[] = [
+    `관계: ${relationshipLabel(input.relationship)}`,
+  ];
+  if (input.hierarchy) lines.push(`위계: ${HIERARCHY_LABEL[input.hierarchy]}`);
+  lines.push(
+    '',
+    '받는 사람의 프로필',
+    `- 나는 이런 말에 상처받아요: ${input.recipientProfile.hurtBy}`,
+    `- 나는 이렇게 말하면 잘 들려요: ${input.recipientProfile.hearWell}`,
+  );
+  if (input.clarification) {
+    lines.push(
+      '',
+      '받는 사람이 짚은 구절과 질문 (아래 글은 이에 대한 보내는 사람의 보충 설명이다)',
+      `- 짚은 구절: ${input.clarification.phrase}`,
+      `- 질문: ${input.clarification.question}`,
+    );
+  }
+  if (input.keepPhrases.length > 0) {
+    lines.push('', '다음 구절은 보내는 사람이 "내 뜻을 살려줘"로 지정했다. 의미의 강도를 유지한다.');
+    for (const p of input.keepPhrases) lines.push(`- ${p}`);
+  }
+  if (input.previousTranslation !== null) {
+    lines.push('', '직전 번역본 (다시 번역 요청이다. 이와 다른 표현으로 번역한다)', input.previousTranslation);
+  }
+  lines.push('', '보내는 사람이 쓴 글 (번역할 대상)', input.original);
+  return lines.join('\n');
+}
+
+export function buildSharedWantPrompt(input: SharedWantInput): string {
+  return [
+    `관계: ${relationshipLabel(input.relationship)}`,
+    '',
+    'A가 B에게 보낸 번역문',
+    input.translationFromA,
+    '',
+    'B가 A에게 보낸 번역문',
+    input.translationFromB,
+  ].join('\n');
+}
+
+export const TRANSLATE_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    safety: { type: 'string', enum: ['ok', 'blocked'] },
+    blocked_category: {
+      type: ['string', 'null'],
+      enum: ['threat', 'violence', 'self_harm', 'coercion', 'other', null],
+    },
+    translation: { type: 'string' },
+    changes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          original: { type: 'string' },
+          replacement_or_null: { type: ['string', 'null'] },
+          reason: { type: 'string' },
+          profile_basis_or_null: { type: ['string', 'null'] },
+        },
+        required: ['original', 'replacement_or_null', 'reason', 'profile_basis_or_null'],
+      },
+    },
+  },
+  required: ['safety', 'blocked_category', 'translation', 'changes'],
+} as const;
+
+export const SHARED_WANT_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: { shared_want: { type: 'string' } },
+  required: ['shared_want'],
+} as const;

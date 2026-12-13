@@ -9,7 +9,7 @@ const sans = Noto_Sans_KR({ subsets: ["latin"], variable: "--font-noto-sans", di
 const serif = Noto_Serif_KR({ subsets: ["latin"], variable: "--font-noto-serif", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "입장 번역기",
+  title: COPY.serviceName,
   description: COPY.subtitle,
 };
 
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="mx-auto flex h-14 w-full max-w-md items-center px-5">
           <Link href="/" className="flex items-center gap-2 font-serif text-[17px] font-medium tracking-[-0.01em] text-ink">
             <span aria-hidden className="size-2 rounded-full bg-accent" />
-            입장 번역기
+            {COPY.serviceName}
           </Link>
         </header>
         {children}

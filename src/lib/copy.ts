@@ -23,5 +23,11 @@ export const COPY = {
     { at: 3500, text: '바뀐 부분을 정리하고 있어요' },
     { at: 8000, text: '조금만 더 기다려 주세요' },
   ],
+  skipProfile: '건너뛰기',
+  waitingTranslation: '상대가 프로필을 마치면 번역해서 보여 드릴게요',
+  translationFailed: '번역하지 못했어요',
+  retry: '다시 시도',
+  creatingRoom: '방을 만들고 있어요…',
+  joiningRoom: '들어가고 있어요…',
   profileBasis: (profileBasis: string) => `(상대 프로필: "${profileBasis}")`,
 } as const;

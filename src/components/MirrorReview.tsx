@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Change, Draft } from '@/domain/types';
 import { COPY } from '@/lib/copy';
 import { segmentByPhrases } from '@/lib/highlight';
+import { ProgressNote } from './ProgressNote';
 import { alertText, btn, btnSub, errorMessage, eyebrow, letterCard, letterText, markText, panel } from './ui';
 
 interface Props {
@@ -82,6 +83,7 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
           {pending === 'retranslate' ? '번역하고 있어요…' : COPY.retranslate}
         </button>
       </div>
+      {pending === 'retranslate' && <ProgressNote />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RoomScreen } from '@/components/RoomScreen';
 import { TextForm } from '@/components/TextForm';
 import { ApiError } from '@/client/api';
@@ -55,4 +55,22 @@ test('TextForm keeps text after ai_unavailable', async () => {
   expect(box.value).toBe('내 입장');
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+});
+
+test('TextForm shows progress while translating', async () => {
+  let resolve!: () => void;
+  render(<TextForm label="글" maxLength={10} onSubmit={() => new Promise<void>((r) => (resolve = r))} />);
+  fireEvent.change(screen.getByLabelText('글'), { target: { value: '안녕' } });
+  fireEvent.click(screen.getByRole('button', { name: '번역하기' }));
+  expect(await screen.findByText('글을 읽고 있어요')).toBeTruthy();
+  await act(async () => resolve());
+  expect(screen.queryByText('글을 읽고 있어요')).toBeNull();
+});
+
+test('join button says it is joining while busy', async () => {
+  fetchMock.mockImplementation(() => new Promise(() => {}));
+  render(<RoomScreen roomId="r1" />);
+  fireEvent.click(await screen.findByRole('button', { name: '입장하기' }));
+  const b = await screen.findByRole('button', { name: '들어가고 있어요…' });
+  expect((b as HTMLButtonElement).disabled).toBe(true);
 });

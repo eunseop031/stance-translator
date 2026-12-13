@@ -2,24 +2,25 @@
 import { useState } from 'react';
 import { COPY } from '@/lib/copy';
 import type { Profile } from '@/domain/types';
-import { alertText, btn, btnDemo, errorMessage, field, fieldLabel } from './ui';
+import { alertText, btn, btnDemo, btnSub, errorMessage, field, fieldLabel } from './ui';
 
 interface Props {
   onSubmit: (profile: Profile) => Promise<void>;
+  onSkip: () => Promise<void>;
   demoProfile?: Profile;
 }
 
-export function ProfileForm({ onSubmit, demoProfile }: Props) {
+export function ProfileForm({ onSubmit, onSkip, demoProfile }: Props) {
   const [hurtBy, setHurtBy] = useState('');
   const [hearWell, setHearWell] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function submit() {
+  async function submit(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
     try {
-      await onSubmit({ hurtBy, hearWell });
+      await action();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -32,7 +33,7 @@ export function ProfileForm({ onSubmit, demoProfile }: Props) {
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit();
+        void submit(() => onSubmit({ hurtBy, hearWell }));
       }}
     >
       <label className={fieldLabel}>
@@ -54,6 +55,9 @@ export function ProfileForm({ onSubmit, demoProfile }: Props) {
       {error && <p role="alert" className={alertText}>{error}</p>}
       <button type="submit" className={btn} disabled={busy || hurtBy.trim() === '' || hearWell.trim() === ''}>
         다음
+      </button>
+      <button type="button" className={btnSub} disabled={busy} onClick={() => void submit(onSkip)}>
+        {COPY.skipProfile}
       </button>
     </form>
   );

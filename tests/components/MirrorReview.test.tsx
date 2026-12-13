@@ -89,3 +89,9 @@ test('failure keeps screen', async () => {
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.getByText('상대에게 갈 번역')).toBeTruthy();
 });
+
+test('retranslate shows progress while waiting', async () => {
+  render(<MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={() => new Promise<void>(() => {})} busy={false} />);
+  fireEvent.click(screen.getByRole('button', { name: '다시 번역' }));
+  expect(await screen.findByText('글을 읽고 있어요')).toBeTruthy();
+});

@@ -8,6 +8,7 @@ import {
   savePendingStance,
   skipProfile,
 } from '@/domain/transitions';
+import { viewFor } from '@/domain/view';
 import type { TranslateResult } from '@/domain/types';
 import { roomInPhase, writingRoomWithStances } from './fixtures';
 
@@ -144,6 +145,21 @@ describe('pending stance', () => {
     const p = savePendingStance(skipProfile(undecided(), 'A'), 'A', '원문');
     const b = recordPendingResult(p, 'A', '원문', BLOCK);
     expect(b.participants.A).toMatchObject({ pendingOriginal: null, blocked: true, blockedCount: 1 });
+  });
+  test('saving a pending stance after a block clears blocked and reaches waiting_translation', () => {
+    let r = skipProfile(undecided(), 'A');
+    r = recordStanceResult(r, 'A', '위험한 글', BLOCK);
+    expect(r.participants.A.blocked).toBe(true);
+    r = savePendingStance(r, 'A', '고친 글');
+    expect(r.participants.A).toMatchObject({ blocked: false, pendingOriginal: '고친 글', blockedCount: 1 });
+    expect(viewFor(r, 'A').stage).toBe('waiting_translation');
+  });
+  test('plain recordStanceResult after a failed pending clears pending', () => {
+    let r = skipProfile(skipProfile(undecided(), 'A'), 'B');
+    r = markPendingFailed(savePendingStance(r, 'A', '원문'), 'A', '원문');
+    expect(r.participants.A).toMatchObject({ pendingOriginal: '원문', pendingFailed: true });
+    const done = recordStanceResult(r, 'A', '원문', OK);
+    expect(done.participants.A).toMatchObject({ pendingOriginal: null, pendingFailed: false, stance: { original: '원문' } });
   });
   test('writing requires my own profile decision first', () => {
     const r = undecided();

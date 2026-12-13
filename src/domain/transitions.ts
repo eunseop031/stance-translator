@@ -115,7 +115,12 @@ export function savePendingStance(room: Room, side: Side, original: string): Roo
   const me = requireParticipant(room, side);
   if (!profileDecided(me)) throw new DomainError('invalid_state', '먼저 프로필을 정해 주세요');
   if (me.stance !== null) throw new DomainError('invalid_state', '이미 입장이 있어요');
-  return withParticipant(room, side, { ...me, pendingOriginal: original, pendingFailed: false });
+  return withParticipant(room, side, {
+    ...me,
+    pendingOriginal: original,
+    pendingFailed: false,
+    blocked: false,
+  });
 }
 
 function requirePending(room: Room, side: Side, original: string): Participant {

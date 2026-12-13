@@ -1,9 +1,6 @@
 import { COPY } from '@/lib/copy';
+import { WaitingState } from './WaitingState';
 
 export function ClosedNotice() {
-  return (
-    <p role="status" className="py-8 text-center text-lg font-medium">
-      {COPY.roomClosed}
-    </p>
-  );
+  return <WaitingState text={COPY.roomClosed} still />;
 }

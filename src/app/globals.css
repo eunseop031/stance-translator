@@ -1,24 +1,83 @@
 @import "tailwindcss";
 
+/* 색과 글꼴 규칙은 DESIGN.md를 따른다. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --canvas: #faf9f5;
+  --surface-soft: #f5f0e8;
+  --surface-card: #efe9de;
+  --surface-strong: #e8e0d2;
+  --ink: #141413;
+  --body: #3d3d3a;
+  --muted: #6c6a64;
+  --hairline: #e6dfd8;
+  --primary: #ad5d42;
+  --primary-active: #8f4a33;
+  --on-primary: #ffffff;
+  --accent: #cc785c;
+  --mark: rgb(232 165 90 / 0.35);
+  --error: #b83c3c;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --canvas: #181715;
+    --surface-soft: #1f1e1b;
+    --surface-card: #252320;
+    --surface-strong: #2e2c28;
+    --ink: #faf9f5;
+    --body: #e4e0d8;
+    --muted: #a09d96;
+    --hairline: #34322d;
+    --primary: #d4876b;
+    --primary-active: #e09a80;
+    --on-primary: #141413;
+    --mark: rgb(232 165 90 / 0.28);
+    --error: #e07a7a;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-card: var(--surface-card);
+  --color-surface-strong: var(--surface-strong);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-hairline: var(--hairline);
+  --color-primary: var(--primary);
+  --color-primary-active: var(--primary-active);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-mark: var(--mark);
+  --color-error: var(--error);
+
+  --font-sans: var(--font-noto-sans), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif), "AppleMyungjo", "Batang", serif;
+
+  --animate-breathe: breathe 1.8s ease-in-out infinite;
+  @keyframes breathe {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-noto-sans), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+::selection {
+  background: var(--mark);
 }

@@ -5,7 +5,7 @@ import { COPY } from '@/lib/copy';
 import type { Hierarchy, RelationshipKind } from '@/domain/types';
 import { createRoom, saveToken } from '@/client/api';
 import { useDemo } from '@/client/useDemo';
-import { btn, errorMessage, field } from './ui';
+import { alertText, btn, errorMessage, field } from './ui';
 
 const KINDS: { kind: RelationshipKind; label: string }[] = [
   { kind: 'couple', label: '연인' },
@@ -19,6 +19,11 @@ const HIERARCHIES: { value: Hierarchy; label: string }[] = [
   { value: 'B_senior', label: '상대가 윗사람' },
   { value: 'equal', label: '동등' },
 ];
+
+/** 라디오를 칩으로 그린다. 입력은 화면에서만 감추고 라벨과 키보드 조작은 그대로 둔다. */
+const chip =
+  'relative flex min-h-11 cursor-pointer items-center rounded-full border border-hairline bg-canvas px-4 text-[15px] text-ink transition-colors duration-150 has-checked:border-ink has-checked:bg-ink has-checked:text-canvas has-focus-visible:ring-[3px] has-focus-visible:ring-primary/30';
+const legend = 'mb-3 text-[15px] font-medium text-ink';
 
 export function CreateRoomForm() {
   const router = useRouter();
@@ -50,41 +55,48 @@ export function CreateRoomForm() {
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-7"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium">두 사람의 관계</legend>
-        {KINDS.map((k) => (
-          <label key={k.kind} className="flex min-h-11 items-center gap-3">
-            <input type="radio" name="kind" checked={kind === k.kind} onChange={() => setKind(k.kind)} />
-            {k.label}
-          </label>
-        ))}
+      <fieldset>
+        <legend className={legend}>두 사람의 관계</legend>
+        <div className="flex flex-wrap gap-2">
+          {KINDS.map((k) => (
+            <label key={k.kind} className={chip}>
+              <input type="radio" name="kind" className="sr-only" checked={kind === k.kind} onChange={() => setKind(k.kind)} />
+              {k.label}
+            </label>
+          ))}
+        </div>
         {needsLabel && (
-          <input aria-label="관계 직접 입력" className={field} maxLength={30} value={customLabel}
+          <input aria-label="관계 직접 입력" className={`${field} mt-3`} maxLength={30} value={customLabel}
             onChange={(e) => setCustomLabel(e.target.value)} />
         )}
       </fieldset>
       {needsHierarchy && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-medium">위계</legend>
-          {HIERARCHIES.map((h) => (
-            <label key={h.value} className="flex min-h-11 items-center gap-3">
-              <input type="radio" name="hierarchy" checked={hierarchy === h.value} onChange={() => setHierarchy(h.value)} />
-              {h.label}
-            </label>
-          ))}
+        <fieldset>
+          <legend className={legend}>위계</legend>
+          <div className="flex flex-wrap gap-2">
+            {HIERARCHIES.map((h) => (
+              <label key={h.value} className={chip}>
+                <input type="radio" name="hierarchy" className="sr-only" checked={hierarchy === h.value}
+                  onChange={() => setHierarchy(h.value)} />
+                {h.label}
+              </label>
+            ))}
+          </div>
         </fieldset>
       )}
-      <p className="text-sm opacity-70">{COPY.firstNotice}</p>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" className={btn} disabled={busy || (needsLabel && customLabel.trim() === '')}>
-        방 만들기
-      </button>
+      <div className="flex flex-col gap-3">
+        {error && <p role="alert" className={alertText}>{error}</p>}
+        <button type="submit" className={btn} disabled={busy || (needsLabel && customLabel.trim() === '')}>
+          방 만들기
+        </button>
+        <p className="text-center text-[13px] text-muted">{COPY.firstNotice}</p>
+      </div>
     </form>
   );
 }

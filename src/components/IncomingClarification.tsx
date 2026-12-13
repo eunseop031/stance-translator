@@ -6,7 +6,7 @@ import type { RoomView } from '@/domain/view';
 import { BlockedNotice } from './BlockedNotice';
 import { MirrorReview } from './MirrorReview';
 import { TextForm } from './TextForm';
-import { btn, btnSub, errorMessage } from './ui';
+import { alertText, btn, btnSub, errorMessage, eyebrow } from './ui';
 
 interface Props {
   view: RoomView;
@@ -42,7 +42,7 @@ export function IncomingClarification({ view, incoming, act, demo }: Props) {
         <button type="button" className={btnSub} disabled={busy} onClick={() => void guarded({ type: 'declineClarification' })}>
           원래 표현 유지
         </button>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert" className={alertText}>{error}</p>}
       </div>
     );
   } else if (incoming.status === 'reviewing' && incoming.draft) {
@@ -70,7 +70,7 @@ export function IncomingClarification({ view, incoming, act, demo }: Props) {
         <button type="button" className={btnSub} disabled={busy} onClick={() => void guarded({ type: 'declineClarification' })}>
           원래 표현 유지
         </button>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert" className={alertText}>{error}</p>}
       </div>
     );
   } else {
@@ -78,10 +78,10 @@ export function IncomingClarification({ view, incoming, act, demo }: Props) {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-foreground/30 p-4">
-      <h2 className="text-sm font-medium opacity-60">상대가 궁금해해요</h2>
-      <p className="font-medium">{incoming.phrase}</p>
-      <p>{incoming.question}</p>
+    <section className="flex flex-col gap-3 rounded-xl border border-hairline bg-canvas p-5">
+      <h2 className={eyebrow}>상대가 궁금해해요</h2>
+      <p className="self-start rounded-sm bg-mark px-1 font-medium text-ink">{incoming.phrase}</p>
+      <p className="text-body">{incoming.question}</p>
       {body}
     </section>
   );

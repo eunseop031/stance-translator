@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { btn, btnSub, errorMessage, field } from './ui';
+import { alertText, btn, btnDemo, errorMessage, field, fieldLabel } from './ui';
 
 interface Props {
   label: string;
@@ -35,25 +35,25 @@ export function TextForm({ label, maxLength, onSubmit, demoText }: Props) {
         void submit();
       }}
     >
-      <label className="flex flex-col gap-2 font-medium">
+      <label className={fieldLabel}>
         {label}
         <textarea
-          className={`${field} min-h-40 font-normal`}
+          className={`${field} min-h-44 font-normal`}
           value={text}
           maxLength={maxLength}
           disabled={busy}
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      <p className="text-right text-sm opacity-60">
+      <p className="-mt-1 text-right text-[13px] tabular-nums text-muted">
         {text.length}/{maxLength}
       </p>
       {demoText !== undefined && (
-        <button type="button" className={btnSub} disabled={busy} onClick={() => setText(demoText)}>
+        <button type="button" className={btnDemo} disabled={busy} onClick={() => setText(demoText)}>
           예시 채우기
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className={alertText}>{error}</p>}
       <button type="submit" className={btn} disabled={busy || text.trim() === ''}>
         {busy ? '번역하고 있어요…' : error ? '다시 시도' : '번역하기'}
       </button>

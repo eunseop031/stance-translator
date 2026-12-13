@@ -163,7 +163,6 @@ export function RoomScreen({ roomId }: { roomId: string }) {
       content = <ClosedNotice />;
       break;
     case 'delivered':
-    case 'revealed':
       content = <Delivered view={view} act={run} />;
       break;
   }

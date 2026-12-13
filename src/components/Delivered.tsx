@@ -6,10 +6,9 @@ import { COPY } from '@/lib/copy';
 import { useDemo } from '@/client/useDemo';
 import { ClarifyRequest } from './ClarifyRequest';
 import { IncomingClarification } from './IncomingClarification';
-import { RevealPanel } from './RevealPanel';
 import { eyebrow, letterCard, letterText, panel, screenTitle } from './ui';
 
-/** 전달 화면. 원문이 공개된 뒤(revealed)에도 같은 화면에 원문을 더한다. */
+/** 전달 화면. 상대의 원문은 어떤 경우에도 보여 주지 않는다. */
 export function Delivered({ view, act }: { view: RoomView; act: (action: Action) => Promise<void> }) {
   const demo = useDemo();
   const { received, sharedWant, myRequest, incoming } = view;
@@ -47,14 +46,13 @@ export function Delivered({ view, act }: { view: RoomView; act: (action: Action)
         </section>
       )}
       {incoming && <IncomingClarification view={view} incoming={incoming} act={act} demo={demo} />}
-      {received && !myRequest && view.stage !== 'revealed' && (
+      {received && !myRequest && (
         <ClarifyRequest
           receivedText={received.text}
           demo={demo && view.me === 'B' ? DEMO_SCRIPT.B.clarification : undefined}
           onSubmit={(phrase, question) => act({ type: 'requestClarification', phrase, question })}
         />
       )}
-      <RevealPanel view={view} onConsent={() => act({ type: 'consentReveal' })} />
     </div>
   );
 }

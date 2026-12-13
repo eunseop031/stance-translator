@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { DomainError } from '@/domain/errors';
 import {
   approveDraft,
-  consentReveal,
   currentDraftOf,
   declineClarification,
   isExpired,
@@ -39,13 +38,6 @@ describe('requestClarification', () => {
       status: 'awaiting_sender',
       supplement: null,
     });
-  });
-  test('resets both reveal consents', () => {
-    const consented = consentReveal(deliveredRoom(), 'A');
-    expect(consented.participants.A.revealConsent).toBe(true);
-    const r = requestClarification(consented, 'B', 'A의', '왜요?');
-    expect(r.participants.A.revealConsent).toBe(false);
-    expect(r.participants.B!.revealConsent).toBe(false);
   });
   test('clarification only once per receiver', () => {
     const r = requestClarification(deliveredRoom(), 'B', 'A의', '왜요?');
@@ -125,32 +117,6 @@ describe('declineClarification', () => {
   test('requires delivered phase', () => {
     const closed = { ...clarifyingRoom(), phase: 'closed' as const };
     expect(code(() => declineClarification(closed, 'A'))).toBe('invalid_state');
-  });
-});
-
-describe('consentReveal', () => {
-  test('reveal blocked while clarification in progress', () => {
-    expect(code(() => consentReveal(clarifyingRoom(), 'A'))).toBe('invalid_state');
-    expect(code(() => consentReveal(clarifyingRoom('reviewing'), 'B'))).toBe('invalid_state');
-  });
-  test('allowed after declined clarification', () => {
-    const r = consentReveal(declineClarification(clarifyingRoom(), 'A'), 'A');
-    expect(r.participants.A.revealConsent).toBe(true);
-  });
-  test('both consents reveal', () => {
-    const one = consentReveal(deliveredRoom(), 'A');
-    expect(one.phase).toBe('delivered');
-    expect(one.participants.A.revealConsent).toBe(true);
-    expect(consentReveal(one, 'B').phase).toBe('revealed');
-  });
-  test('same side twice is invalid_state', () => {
-    const one = consentReveal(deliveredRoom(), 'A');
-    expect(code(() => consentReveal(one, 'A'))).toBe('invalid_state');
-  });
-  test('requires delivered phase', () => {
-    expect(code(() => consentReveal(roomInPhase('writing'), 'A'))).toBe('invalid_state');
-    const revealed = consentReveal(consentReveal(deliveredRoom(), 'A'), 'B');
-    expect(code(() => consentReveal(revealed, 'A'))).toBe('invalid_state');
   });
 });
 

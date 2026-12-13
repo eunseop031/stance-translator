@@ -23,8 +23,6 @@ const base: RoomView = {
   sharedWant: null,
   myRequest: null,
   incoming: { phrase: '구절', question: '질문?', status: 'awaiting_sender', myBlocked: false, draft: null },
-  reveal: { myConsent: false, partnerConsent: false, canConsent: false },
-  revealed: null,
 };
 const view = (o: Partial<RoomView>): RoomView => ({ ...base, ...o });
 const inc = (o: Partial<NonNullable<RoomView['incoming']>>) => ({ ...base.incoming!, ...o });

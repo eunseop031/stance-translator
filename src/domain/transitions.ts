@@ -18,7 +18,6 @@ const newParticipant = (token: string): Participant => ({
   blockedCount: 0,
   blocked: false,
   clarification: null,
-  revealConsent: false,
 });
 
 export function otherSide(side: Side): Side {
@@ -174,13 +173,7 @@ export function requestClarification(
     status: 'awaiting_sender',
     supplement: null,
   };
-  // 새 질문이 생기면 이전에 한 공개 동의는 무효로 한다 (보충 원문이 함께 공개될 수 있어서)
-  const reset = (room2: Room, s: Side) => {
-    const p = room2.participants[s];
-    return p ? withParticipant(room2, s, { ...p, revealConsent: false }) : room2;
-  };
-  const withClarification = withParticipant(room, side, { ...me, clarification });
-  return reset(reset(withClarification, 'A'), 'B');
+  return withParticipant(room, side, { ...me, clarification });
 }
 
 export function recordSupplementResult(
@@ -225,20 +218,6 @@ export function declineClarification(room: Room, senderSide: Side): Room {
     clarification: { ...c, status: 'declined' },
   });
   return withParticipant(declined, senderSide, { ...requireParticipant(declined, senderSide), blocked: false });
-}
-
-export function consentReveal(room: Room, side: Side): Room {
-  requireDelivered(room);
-  const me = requireParticipant(room, side);
-  const inProgress = (['A', 'B'] as const).some((s) => {
-    const status = room.participants[s]?.clarification?.status;
-    return status === 'awaiting_sender' || status === 'reviewing';
-  });
-  if (inProgress) throw new DomainError('invalid_state', '더 얘기해 보는 중이에요');
-  if (me.revealConsent) throw new DomainError('invalid_state', '이미 동의했어요');
-  const next = withParticipant(room, side, { ...me, revealConsent: true });
-  const both = next.participants.A.revealConsent && next.participants.B?.revealConsent;
-  return both ? { ...next, phase: 'revealed' } : next;
 }
 
 export function setSharedWant(room: Room, text: string): Room {

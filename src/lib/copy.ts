@@ -7,7 +7,6 @@ export const COPY = {
   otherIsOrganizing: '상대가 입장을 정리하고 있어요',
   roomClosed: '이 대화는 여기서 멈춰요',
   talkMore: '더 얘기해 봐요',
-  viewOriginal: '원문 보기',
   approve: '승인',
   retranslate: '다시 번역',
   talkMoreNotice: '보낸 사람에게 이 구절과 질문이 표시돼요',

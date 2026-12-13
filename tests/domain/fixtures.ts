@@ -7,7 +7,6 @@ const emptyParticipant = (token: string) => ({
   blockedCount: 0,
   blocked: false,
   clarification: null,
-  revealConsent: false,
 });
 
 const profile = { hurtBy: 'x', hearWell: 'y' };

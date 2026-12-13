@@ -11,8 +11,7 @@ export type Action =
   | { type: 'approve' }
   | { type: 'requestClarification'; phrase: string; question: string }
   | { type: 'submitSupplement'; text: string }
-  | { type: 'declineClarification' }
-  | { type: 'consentReveal' };
+  | { type: 'declineClarification' };
 
 export const actionSchema: z.ZodType<Action> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('submitProfile'), hurtBy: text(200), hearWell: text(200) }),
@@ -22,7 +21,6 @@ export const actionSchema: z.ZodType<Action> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('requestClarification'), phrase: text(100), question: text(200) }),
   z.object({ type: z.literal('submitSupplement'), text: text(1000) }),
   z.object({ type: z.literal('declineClarification') }),
-  z.object({ type: z.literal('consentReveal') }),
 ]);
 
 export const createRoomSchema: z.ZodType<{ relationship: Relationship; hierarchy: Hierarchy | null }> = z.object({

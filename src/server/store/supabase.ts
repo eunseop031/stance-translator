@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Room } from '@/domain/types';
+import { upgradeRoom } from '@/domain/legacy';
 import { ROOM_TTL_MS } from '@/domain/transitions';
 import type { RoomStore } from './types';
 
@@ -24,7 +24,7 @@ export function createSupabaseStore(client: SupabaseClient): RoomStore {
         .eq('id', id)
         .maybeSingle();
       check(error);
-      return data ? { room: data.data as Room, version: data.version as number } : null;
+      return data ? { room: upgradeRoom(data.data), version: data.version as number } : null;
     },
     async update(id, expectedVersion, room) {
       const { data, error } = await table()

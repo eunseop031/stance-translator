@@ -11,7 +11,6 @@ const STEP_OF: Record<RoomView['stage'], number | null> = {
   blocked: 2,
   waiting_review: 2,
   delivered: 3,
-  revealed: 3,
   closed: null,
 };
 

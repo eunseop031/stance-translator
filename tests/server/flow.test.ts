@@ -8,7 +8,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test('full exchange: create → join → profiles → stances → approve → clarify → supplement → reveal', async () => {
+test('full exchange: create → join → profiles → stances → approve → clarify → supplement', async () => {
   const { svc, ai } = setup();
   const stages = async () => [(await svc.view(roomId, tA)).stage, (await svc.view(roomId, tB)).stage];
 
@@ -71,10 +71,5 @@ test('full exchange: create → join → profiles → stances → approve → cl
   const aView = await svc.view(roomId, tA);
   expect(aView.myRequest).toMatchObject({ status: 'delivered', supplementText: '번역문-3' });
 
-  expect((await svc.act(roomId, tA, { type: 'consentReveal' })).stage).toBe('delivered');
-  const revealed = await svc.act(roomId, tB, { type: 'consentReveal' });
-  expect(revealed.stage).toBe('revealed');
-  expect(await stages()).toEqual(['revealed', 'revealed']);
-  expect((await svc.view(roomId, tA)).revealed?.partnerOriginal).toBe('B가 쓴 원문 문장');
   expect(ai.calls.sharedWant).toHaveLength(1);
 });

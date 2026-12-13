@@ -15,9 +15,8 @@ export interface Participant {
   blockedCount: number;              // 입장+보충 누적
   blocked: boolean;                  // 직전 제출이 거부되어 안내 화면을 봐야 함
   clarification: Clarification | null; // 이 사람이 '받은' 번역에 대해 남긴 요청
-  revealConsent: boolean;
 }
-export type Phase = 'created' | 'profiling' | 'writing' | 'delivered' | 'revealed' | 'closed';
+export type Phase = 'created' | 'profiling' | 'writing' | 'delivered' | 'closed';
 export interface Room {
   id: string; createdAt: string; // ISO
   relationship: Relationship; hierarchy: Hierarchy | null;

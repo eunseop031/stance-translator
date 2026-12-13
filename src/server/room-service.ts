@@ -2,7 +2,6 @@ import { actionSchema, createRoomSchema, type Action } from '@/domain/actions';
 import { DomainError } from '@/domain/errors';
 import {
   approveDraft,
-  consentReveal,
   createRoom,
   currentDraftOf,
   declineClarification,
@@ -210,8 +209,6 @@ export function createRoomService(deps: Deps) {
         return apply((r) => requestClarification(r, side, action.phrase, action.question));
       case 'declineClarification':
         return apply((r) => declineClarification(r, side));
-      case 'consentReveal':
-        return apply((r) => consentReveal(r, side));
     }
   }
 

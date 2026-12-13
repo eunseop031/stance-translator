@@ -28,7 +28,7 @@ function draftsWrittenBy(room: Room, side: Side): Draft[] {
   return [room.participants[side]!.stance, other?.clarification?.supplement].filter((d): d is Draft => !!d);
 }
 
-/** 공개 후에도 절대 보이면 안 되는 값. */
+/** 어느 단계에서도 절대 보이면 안 되는 값. */
 const hiddenDetailsOf = (room: Room, side: Side) =>
   draftsWrittenBy(room, side).flatMap((d) => [
     ...d.translation.changes.flatMap((c) => [c.original, c.reason, ...(c.profileBasis ? [c.profileBasis] : [])]),
@@ -48,14 +48,9 @@ const supplementDelivered = () => {
   room.participants.B!.clarification!.status = 'delivered';
   return room;
 };
-const revealedRoom = () => {
-  const room = supplementDelivered();
-  room.phase = 'revealed';
-  return room;
-};
 
 describe('viewFor', () => {
-  test('partner original, changes never leak before reveal (both directions)', () => {
+  test('partner original, changes never leak (both directions)', () => {
     for (const room of [reviewingRoom(), delivered(), clarifying(), supplementReview(), supplementDelivered()]) {
       for (const me of ['A', 'B'] as const) {
         const partner = me === 'A' ? 'B' : 'A';
@@ -67,17 +62,14 @@ describe('viewFor', () => {
     }
   });
 
-  test('after reveal only originals appear, never changes/reasons/profileBasis', () => {
-    const room = revealedRoom();
-    for (const me of ['A', 'B'] as const) {
-      const partner = me === 'A' ? 'B' : 'A';
-      const json = JSON.stringify(viewFor(room, me));
-      expect(hiddenDetailsOf(room, partner).length).toBeGreaterThan(0);
-      for (const secret of hiddenDetailsOf(room, partner)) expect(json).not.toContain(secret);
+  test('partner originals never appear in any phase, including after supplement delivered', () => {
+    const room = supplementDelivered();
+    for (const side of ['A', 'B'] as const) {
+      const json = JSON.stringify(viewFor(room, side));
+      for (const secret of secretsOf(room, side === 'A' ? 'B' : 'A')) expect(json).not.toContain(secret);
     }
-    const forB = JSON.stringify(viewFor(room, 'B'));
-    expect(forB).toContain('A비밀입장');
-    expect(forB).toContain('A비밀보충설명');
+    expect(viewFor(room, 'A')).not.toHaveProperty('reveal');
+    expect(viewFor(room, 'A')).not.toHaveProperty('revealed');
   });
 
   test('partner supplement-blocked flag does not change my view', () => {
@@ -147,17 +139,6 @@ describe('viewFor', () => {
     expect(a.sharedWant).toBeNull();
   });
 
-  test('revealed exposes partner originals', () => {
-    const room = clarifyingRoom('awaiting_sender');
-    room.participants.B!.clarification!.status = 'delivered';
-    room.participants.B!.clarification!.supplement = secretDraft('A보충원문', true);
-    room.phase = 'revealed';
-    const forB = viewFor(room, 'B');
-    expect(forB.revealed).toEqual({ partnerOriginal: 'A의 글', partnerSupplementOriginal: 'A보충원문' });
-    const forA = viewFor(room, 'A');
-    expect(forA.revealed).toEqual({ partnerOriginal: 'B의 글', partnerSupplementOriginal: null });
-  });
-
   test('supplement text reaches requester only after delivered', () => {
     const reviewing = supplementReview();
     expect(viewFor(reviewing, 'B').myRequest?.supplementText).toBeNull();
@@ -174,14 +155,12 @@ describe('viewFor', () => {
     expect(viewFor(room, 'A').incoming?.status).toBe('declined');
   });
 
-  test('incoming exposes the sender own draft and blocked flag; canConsent reflects pending clarification', () => {
+  test('incoming exposes the sender own draft and blocked flag', () => {
     const room = supplementReview();
     room.participants.A.blocked = true;
     const v = viewFor(room, 'A');
     expect(v.incoming?.myBlocked).toBe(true);
     expect(v.incoming?.draft?.original).toBe('A비밀보충설명');
-    expect(v.reveal.canConsent).toBe(false);
-    expect(viewFor(delivered(), 'A').reveal.canConsent).toBe(true);
   });
 
   test('returned drafts are copies', () => {

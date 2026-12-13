@@ -3,7 +3,7 @@ import { otherSide } from '@/domain/transitions';
 
 export type Stage =
   | 'waiting_join' | 'profile' | 'waiting_profile' | 'write' | 'blocked'
-  | 'review' | 'waiting_review' | 'delivered' | 'revealed' | 'closed';
+  | 'review' | 'waiting_review' | 'delivered' | 'closed';
 export type PartnerStage = 'not_joined' | 'profile' | 'writing' | 'done';
 
 export interface RoomView {
@@ -15,8 +15,6 @@ export interface RoomView {
   sharedWant: string | null;
   myRequest: { phrase: string; question: string; status: ClarificationStatus; supplementText: string | null } | null;
   incoming: { phrase: string; question: string; status: ClarificationStatus; myBlocked: boolean; draft: Draft | null } | null;
-  reveal: { myConsent: boolean; partnerConsent: boolean; canConsent: boolean };
-  revealed: { partnerOriginal: string; partnerSupplementOriginal: string | null } | null;
 }
 
 /** 내 것이므로 원문을 포함해도 되는 초안을 복사한다(배열도 복사). */
@@ -45,7 +43,6 @@ function stageOf(room: Room, me: Participant): Stage {
       if (me.stance === null) return 'write';
       return me.stance.approved ? 'waiting_review' : 'review';
     case 'delivered': return 'delivered';
-    case 'revealed': return 'revealed';
     case 'closed': return 'closed';
   }
 }
@@ -83,23 +80,14 @@ export function viewFor(room: Room, me: Side): RoomView {
       sharedWant: null,
       myRequest: null,
       incoming: null,
-      reveal: { myConsent: false, partnerConsent: false, canConsent: false },
-      revealed: null,
     };
   }
 
-  const shown = room.phase === 'delivered' || room.phase === 'revealed';
+  const shown = room.phase === 'delivered';
   const showDraft = room.phase === 'writing' || shown;
 
   const myClar = shown ? mine.clarification : null;
   const partnerClar = shown && partner ? partner.clarification : null;
-  const pending = (s: ClarificationStatus) => s === 'awaiting_sender' || s === 'reviewing';
-  const canConsent =
-    room.phase === 'delivered' &&
-    !mine.revealConsent &&
-    !(myClar && pending(myClar.status)) &&
-    !(partnerClar && pending(partnerClar.status));
-
   const partnerSupp = myClar?.status === 'delivered' ? myClar.supplement : null;
 
   return {
@@ -127,17 +115,5 @@ export function viewFor(room: Room, me: Side): RoomView {
           draft: partnerClar.supplement ? copyDraft(partnerClar.supplement) : null,
         }
       : null,
-    reveal: {
-      myConsent: shown ? mine.revealConsent : false,
-      partnerConsent: shown && partner ? partner.revealConsent : false,
-      canConsent,
-    },
-    revealed:
-      room.phase === 'revealed' && partner?.stance
-        ? {
-            partnerOriginal: partner.stance.original,
-            partnerSupplementOriginal: partnerSupp ? partnerSupp.original : null,
-          }
-        : null,
   };
 }

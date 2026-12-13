@@ -2,7 +2,7 @@ import type { Profile, Relationship, TranslateResult } from '@/domain/types';
 
 export interface TranslateInput {
   original: string;
-  recipientProfile: Profile;
+  recipientProfile: Profile | null;
   relationship: Relationship;
   hierarchy: 'sender_senior' | 'recipient_senior' | 'equal' | null;
   previousTranslation: string | null; // 다시 번역할 때

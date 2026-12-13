@@ -29,6 +29,18 @@ const gen = (...texts: (string | null)[]) => {
 };
 
 describe('translate', () => {
+  test('profileBasis is always null when recipient has no profile', async () => {
+    const json = JSON.stringify({
+      safety: 'ok',
+      blocked_category: null,
+      translation: '서운했어.',
+      changes: [{ original: '맨날', replacement_or_null: null, reason: '과장', profile_basis_or_null: '아무 근거' }],
+    });
+    const ai = createGeminiAi({ model: 'm', generate: gen(json) });
+    const r = await ai.translate({ ...input, recipientProfile: null });
+    expect(r.safety).toBe('ok');
+    expect(r.safety === 'ok' && r.translation.changes.every((c) => c.profileBasis === null)).toBe(true);
+  });
   test('parses ok response into camelCase changes', async () => {
     const generate = gen(okJson);
     const ai = createGeminiAi({ model: 'm', generate });

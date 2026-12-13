@@ -35,8 +35,8 @@ const translateSchema = z.object({
 const PROFILE_LABEL = /^\s*-?\s*나는 (이런 말에 상처받아요|이렇게 말하면 잘 들려요)\s*:\s*/;
 
 /** 모델이 프롬프트의 안내 문구까지 인용해도 프로필 문장만 남긴다. */
-function cleanProfileBasis(basis: string | null, profile: Profile): string | null {
-  if (basis === null) return null;
+function cleanProfileBasis(basis: string | null, profile: Profile | null): string | null {
+  if (basis === null || profile === null) return null;
   for (const p of [profile.hurtBy, profile.hearWell]) if (p && basis.includes(p)) return p;
   const stripped = basis.replace(PROFILE_LABEL, '').trim();
   return stripped === '' ? null : stripped;

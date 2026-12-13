@@ -29,6 +29,14 @@ describe('toPromptHierarchy', () => {
 });
 
 describe('buildTranslatePrompt', () => {
+  test('null profile is written as none and no profile block', () => {
+    const p = buildTranslatePrompt({ ...base, recipientProfile: null });
+    expect(p).toContain('받는 사람의 프로필: 없음');
+    expect(p).not.toContain('<<<프로필>>>');
+  });
+  test('system prompt explains the no-profile case', () => {
+    expect(TRANSLATE_SYSTEM).toContain('프로필이 없으면');
+  });
   test('includes original, profile, relationship and hierarchy', () => {
     const p = buildTranslatePrompt(base);
     expect(p).toContain('너는 맨날 설거지를 미루잖아.');

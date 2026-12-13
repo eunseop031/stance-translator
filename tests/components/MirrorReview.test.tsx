@@ -8,10 +8,9 @@ import type { Draft } from '@/domain/types';
 
 afterEach(cleanup);
 
-const draft = (keepPhrases: string[] = []): Draft => ({
+const draft = (): Draft => ({
   original: DEMO_SCRIPT.A.stance,
   translation: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.A.stance)],
-  keepPhrases,
   approved: false,
 });
 
@@ -28,20 +27,18 @@ test('MirrorReview shows reasons and profile basis', () => {
   expect([...container.querySelectorAll('mark')].map((m) => m.textContent)).toContain('이기적이야');
 });
 
-test('keep button calls onRetranslate with phrase', async () => {
+test('no keep-my-meaning button; retranslate calls onRetranslate without arguments', async () => {
   const onRetranslate = vi.fn();
   render(<MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={onRetranslate} busy={false} />);
-  fireEvent.click(screen.getByRole('button', { name: '"이기적이야" 부분은 내 뜻을 살려줘' }));
-  expect(onRetranslate).toHaveBeenCalledWith('이기적이야');
-  fireEvent.click(await screen.findByRole('button', { name: '다시 번역' }));
-  expect(onRetranslate).toHaveBeenLastCalledWith();
+  expect(screen.queryByText(/내 뜻을 살려줘/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '다시 번역' }));
+  expect(onRetranslate).toHaveBeenCalledWith();
+  await screen.findByRole('button', { name: '다시 번역' });
 });
 
-test('kept phrase shows label instead of button; approve calls onApprove', () => {
+test('approve calls onApprove', () => {
   const onApprove = vi.fn();
-  render(<MirrorReview draft={draft(['이기적이야'])} onApprove={onApprove} onRetranslate={() => {}} busy={false} />);
-  expect(screen.queryByRole('button', { name: '"이기적이야" 부분은 내 뜻을 살려줘' })).toBeNull();
-  expect(screen.getByText('내 뜻을 살렸어요')).toBeTruthy();
+  render(<MirrorReview draft={draft()} onApprove={onApprove} onRetranslate={() => {}} busy={false} />);
   fireEvent.click(screen.getByRole('button', { name: '승인' }));
   expect(onApprove).toHaveBeenCalled();
 });
@@ -93,21 +90,8 @@ test('failure keeps screen', async () => {
   expect(screen.getByText('상대에게 갈 번역')).toBeTruthy();
 });
 
-test('keep button hidden for phrases the server would reject', () => {
-  const base = draft();
-  const long = 'ㅋ'.repeat(101);
-  const d: Draft = {
-    ...base,
-    original: `${base.original} ${long}`,
-    translation: {
-      ...base.translation,
-      changes: [
-        { original: '원문에 없는 구절', replacement: '다른 말', reason: 'r', profileBasis: null },
-        { original: long, replacement: '다른 말', reason: 'r', profileBasis: null },
-        { original: '   ', replacement: null, reason: 'r', profileBasis: null },
-      ],
-    },
-  };
-  render(<MirrorReview draft={d} onApprove={() => {}} onRetranslate={() => {}} busy={false} />);
-  expect(screen.queryAllByRole('button', { name: /내 뜻을 살려줘/ })).toHaveLength(0);
+test('retranslate shows progress while waiting', async () => {
+  render(<MirrorReview draft={draft()} onApprove={() => {}} onRetranslate={() => new Promise<void>(() => {})} busy={false} />);
+  fireEvent.click(screen.getByRole('button', { name: '다시 번역' }));
+  expect(await screen.findByText('글을 읽고 있어요')).toBeTruthy();
 });

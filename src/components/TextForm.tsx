@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { ProgressNote } from './ProgressNote';
 import { alertText, btn, btnDemo, errorMessage, field, fieldLabel } from './ui';
 
 interface Props {
@@ -57,6 +58,7 @@ export function TextForm({ label, maxLength, onSubmit, demoText }: Props) {
       <button type="submit" className={btn} disabled={busy || text.trim() === ''}>
         {busy ? '번역하고 있어요…' : error ? '다시 시도' : '번역하기'}
       </button>
+      {busy && <ProgressNote />}
     </form>
   );
 }

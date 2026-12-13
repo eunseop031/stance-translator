@@ -51,7 +51,7 @@ export function IncomingClarification({ view, incoming, act, demo }: Props) {
         draft={incoming.draft}
         busy={busy}
         onApprove={() => act({ type: 'approve' })}
-        onRetranslate={(keepPhrase) => act({ type: 'retranslate', keepPhrase })}
+        onRetranslate={() => act({ type: 'retranslate' })}
       />
     );
   } else if (incoming.status === 'awaiting_sender') {

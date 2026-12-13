@@ -9,8 +9,6 @@ const btnBase = `inline-flex min-h-11 w-full items-center justify-center rounded
 export const btn = `${btnBase} text-[15px] bg-primary text-on-primary active:bg-primary-active disabled:bg-surface-strong disabled:text-muted`;
 /** 보조 버튼. */
 export const btnSub = `${btnBase} text-[15px] border border-hairline bg-canvas text-ink active:bg-surface-soft disabled:text-muted`;
-/** 목록 안의 가벼운 행동(거울의 "내 뜻을 살려줘"). 글자만 코랄. */
-export const btnText = `inline-flex min-h-11 items-center self-start rounded-lg text-left text-[14px] font-medium text-primary underline-offset-4 active:underline disabled:text-muted ${focusRing}`;
 /** 시연용 "예시 채우기". 실제 행동과 헷갈리지 않게 점선으로. */
 export const btnDemo = `${btnBase} border border-dashed border-hairline text-[13px] text-muted active:bg-surface-soft disabled:opacity-60`;
 

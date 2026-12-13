@@ -7,13 +7,19 @@ const emptyParticipant = (token: string) => ({
   blockedCount: 0,
   blocked: false,
   clarification: null,
-  revealConsent: false,
+  pendingOriginal: null,
+  pendingFailed: false,
+  pendingSince: null,
+  questionBlocked: false,
 });
 
 const profile = { hurtBy: 'x', hearWell: 'y' };
 
 /** 테스트용 방. 이후 Task에서 delivered 등으로 확장한다. */
-export function roomInPhase(phase: Extract<Phase, 'created' | 'profiling' | 'writing'>): Room {
+export function roomInPhase(
+  phase: Extract<Phase, 'created' | 'writing'>,
+  opts: { profiles?: boolean } = {},
+): Room {
   const room: Room = {
     id: 'r1',
     createdAt: '2026-12-12T00:00:00.000Z',
@@ -25,7 +31,7 @@ export function roomInPhase(phase: Extract<Phase, 'created' | 'profiling' | 'wri
   };
   if (phase === 'created') return room;
   room.participants.B = emptyParticipant('tb');
-  if (phase === 'writing') {
+  if (phase === 'writing' && opts.profiles !== false) {
     room.participants.A.profile = { ...profile };
     room.participants.B.profile = { ...profile };
   }
@@ -38,7 +44,6 @@ export function writingRoomWithStances(): Room {
   const draft = (original: string) => ({
     original,
     translation: { text: `번역:${original}`, changes: [] },
-    keepPhrases: [],
     approved: false,
   });
   room.participants.A.stance = draft('A의 글');
@@ -49,7 +54,6 @@ export function writingRoomWithStances(): Room {
 const approvedDraft = (original: string) => ({
   original,
   translation: { text: `번역:${original}`, changes: [] },
-  keepPhrases: [],
   approved: true,
 });
 
@@ -68,13 +72,13 @@ export function clarifyingRoom(status: 'awaiting_sender' | 'reviewing' = 'awaiti
   room.participants.B!.clarification = {
     phrase: 'A의',
     question: '무슨 뜻이에요?',
+    translatedQuestion: '번역된 질문',
     status,
     supplement:
       status === 'reviewing'
         ? {
             original: 'A의 보충',
             translation: { text: '번역:A의 보충', changes: [] },
-            keepPhrases: [],
             approved: false,
           }
         : null,

@@ -8,6 +8,7 @@ import type { Action } from '@/domain/actions';
 import { WaitingJoin } from './WaitingJoin';
 import { ProfileForm } from './ProfileForm';
 import { TextForm } from './TextForm';
+import { PendingTranslation } from './PendingTranslation';
 import { PartnerWaiting } from './PartnerWaiting';
 import { MirrorReview } from './MirrorReview';
 import { BlockedNotice } from './BlockedNotice';
@@ -15,6 +16,7 @@ import { Delivered } from './Delivered';
 import { ClosedNotice } from './ClosedNotice';
 import { StageSteps } from './StageSteps';
 import { WaitingState } from './WaitingState';
+import { COPY } from '@/lib/copy';
 import { alertText, btn, screenTitle } from './ui';
 
 const NOT_FOUND = '방이 없거나 24시간이 지나 사라졌어요';
@@ -85,7 +87,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         <div className="flex flex-col gap-3">
           {joinError && <p role="alert" className={alertText}>문제가 생겼어요. 다시 시도해 주세요</p>}
           <button className={btn} disabled={joining} onClick={() => void join()}>
-            입장하기
+            {joining ? COPY.joiningRoom : '입장하기'}
           </button>
         </div>
       </div>
@@ -118,12 +120,21 @@ export function RoomScreen({ roomId }: { roomId: string }) {
           <Intro title="먼저 나를 알려 주세요">상대의 글을 내게 맞춰 번역할 때 참고해요.</Intro>
           <ProfileForm
             demoProfile={demo ? script.profile : undefined}
+            onSkip={() => run({ type: 'skipProfile' })}
             onSubmit={(p) => run({ type: 'submitProfile', hurtBy: p.hurtBy, hearWell: p.hearWell })}
           />
         </>
       );
       break;
-    case 'waiting_profile':
+    case 'waiting_translation':
+      content = (
+        <PendingTranslation
+          pending={view.pending!}
+          partnerDecided={view.partnerStage !== 'profile'}
+          onRetry={(text) => run({ type: 'submitStance', text })}
+        />
+      );
+      break;
     case 'waiting_review':
       content = <PartnerWaiting partnerStage={view.partnerStage} />;
       break;
@@ -151,7 +162,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
             draft={view.myDraft}
             busy={busy}
             onApprove={() => guarded({ type: 'approve' })}
-            onRetranslate={(keepPhrase) => guarded({ type: 'retranslate', keepPhrase })}
+            onRetranslate={() => guarded({ type: 'retranslate' })}
           />
         </>
       );
@@ -163,7 +174,6 @@ export function RoomScreen({ roomId }: { roomId: string }) {
       content = <ClosedNotice />;
       break;
     case 'delivered':
-    case 'revealed':
       content = <Delivered view={view} act={run} />;
       break;
   }

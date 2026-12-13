@@ -93,7 +93,7 @@ export function CreateRoomForm() {
       <div className="flex flex-col gap-3">
         {error && <p role="alert" className={alertText}>{error}</p>}
         <button type="submit" className={btn} disabled={busy || (needsLabel && customLabel.trim() === '')}>
-          방 만들기
+          {busy ? COPY.creatingRoom : '방 만들기'}
         </button>
         <p className="text-center text-[13px] text-muted">{COPY.firstNotice}</p>
       </div>

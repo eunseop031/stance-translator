@@ -1,15 +1,26 @@
 import { describe, expect, test, vi } from 'vitest';
 import { HarmBlockThreshold, HarmCategory, ThinkingLevel } from '@google/genai';
-import { createGeminiAi, isProviderBlocked, SAFETY_SETTINGS, THINKING_CONFIG } from '@/lib/ai/gemini';
+import { createGeminiAi, geminiGenerateFn, isProviderBlocked, SAFETY_SETTINGS, THINKING_CONFIG } from '@/lib/ai/gemini';
 import { AiUnavailableError, type TranslateInput } from '@/lib/ai/types';
+
+const generateContent = vi.hoisted(() => vi.fn());
+vi.mock('@google/genai', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@google/genai')>();
+  return {
+    ...actual,
+    GoogleGenAI: class {
+      models = { generateContent };
+    },
+  };
+});
 
 const input: TranslateInput = {
   original: '너는 맨날 설거지를 미루잖아.',
   recipientProfile: { hurtBy: 'a', hearWell: 'b' },
   relationship: { kind: 'friend', customLabel: null },
   hierarchy: null,
-  keepPhrases: [],
   previousTranslation: null,
+  questionAbout: null,
   clarification: null,
 };
 
@@ -30,6 +41,18 @@ const gen = (...texts: (string | null)[]) => {
 };
 
 describe('translate', () => {
+  test('profileBasis is always null when recipient has no profile', async () => {
+    const json = JSON.stringify({
+      safety: 'ok',
+      blocked_category: null,
+      translation: '서운했어.',
+      changes: [{ original: '맨날', replacement_or_null: null, reason: '과장', profile_basis_or_null: '아무 근거' }],
+    });
+    const ai = createGeminiAi({ model: 'm', generate: gen(json) });
+    const r = await ai.translate({ ...input, recipientProfile: null });
+    expect(r.safety).toBe('ok');
+    expect(r.safety === 'ok' && r.translation.changes.every((c) => c.profileBasis === null)).toBe(true);
+  });
   test('parses ok response into camelCase changes', async () => {
     const generate = gen(okJson);
     const ai = createGeminiAi({ model: 'm', generate });
@@ -95,6 +118,21 @@ describe('translate', () => {
     const ai = createGeminiAi({ model: 'm', generate });
     await expect(ai.translate(input)).rejects.toBeInstanceOf(AiUnavailableError);
     expect(generate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('timeout', () => {
+  test('timed-out call is unavailable', async () => {
+    const generate = vi.fn().mockRejectedValue(new DOMException('timed out', 'TimeoutError'));
+    const ai = createGeminiAi({ model: 'm', generate });
+    await expect(ai.translate(input)).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+  test('request passes an abort signal', async () => {
+    generateContent.mockResolvedValue({ text: '{}' });
+    await geminiGenerateFn('k')({ model: 'm', systemInstruction: 's', prompt: 'p', schema: {} });
+    const config = generateContent.mock.calls[0][0].config;
+    expect(config.abortSignal).toBeInstanceOf(AbortSignal);
   });
 });
 

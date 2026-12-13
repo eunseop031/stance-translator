@@ -5,13 +5,12 @@ const STEPS = ['초대', '프로필', '입장', '전달'] as const;
 const STEP_OF: Record<RoomView['stage'], number | null> = {
   waiting_join: 0,
   profile: 1,
-  waiting_profile: 1,
   write: 2,
+  waiting_translation: 2,
   review: 2,
   blocked: 2,
   waiting_review: 2,
   delivered: 3,
-  revealed: 3,
   closed: null,
 };
 

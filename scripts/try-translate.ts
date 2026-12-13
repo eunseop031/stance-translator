@@ -25,8 +25,8 @@ ai.translate({
   recipientProfile: { hurtBy: '성격을 지적받으면 마음이 닫혀요', hearWell: '상황을 차분하게 설명해 주면 잘 들려요' },
   relationship: { kind: 'custom', customLabel: '룸메이트' },
   hierarchy: null,
-  keepPhrases: [],
   previousTranslation: null,
+  questionAbout: null,
   clarification: null,
 })
   .then((r) => console.log(JSON.stringify(r, null, 2)))

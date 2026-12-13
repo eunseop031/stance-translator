@@ -21,3 +21,10 @@ test('BlockedNotice labels the rewrite form by kind', () => {
   rerender(<BlockedNotice kind="supplement" rewritesLeft={1} onRewrite={async () => {}} />);
   expect(screen.getByLabelText('설명을 다시 적어 주세요')).toBeTruthy();
 });
+
+test('BlockedNotice question kind has its own title and no form without onRewrite', () => {
+  render(<BlockedNotice kind="question" rewritesLeft={2} />);
+  expect(screen.getByText('이 질문은 전달하지 않았어요')).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getAllByRole('link')).toHaveLength(3);
+});

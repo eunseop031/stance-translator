@@ -4,7 +4,7 @@ import { AiUnavailableError } from '@/lib/ai/types';
 import { ServiceError } from '@/server/room-service';
 import { createMemoryStore } from '@/server/store/memory';
 import type { RoomStore } from '@/server/store/types';
-import { FRIEND, deliveredRoom, setup, writingRoom } from './harness';
+import { FRIEND, askAndSend, deliveredRoom, setup, writingRoom } from './harness';
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -38,15 +38,20 @@ describe('방 만들기·들어오기·조회', () => {
     await expectServiceError(svc.create({ relationship: { kind: 'family', customLabel: null }, hierarchy: null }), 'invalid_input', 400);
   });
 
-  test('create also removes expired rooms and ignores its failure', async () => {
-    const { svc, store, clock } = setup();
+  test('create does not notify and cleans expired rooms only after the response', async () => {
+    const { svc, store, clock, notify, flush } = setup();
     const { roomId } = await svc.create(FRIEND);
     clock.now = new Date(clock.now.getTime() + 24 * 60 * 60 * 1000);
     await svc.create(FRIEND);
+    expect(await store.get(roomId)).not.toBeNull();
+    await flush();
     expect(await store.get(roomId)).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
 
     vi.spyOn(store, 'removeExpired').mockRejectedValue(new Error('db down'));
     await expect(svc.create(FRIEND)).resolves.toMatchObject({ roomId: 'room-3' });
+    await expect(flush()).resolves.toBeUndefined();
+    expect(consoleError).toHaveBeenCalled();
   });
 
   test('third join is room_full', async () => {
@@ -174,7 +179,7 @@ describe('행동', () => {
           interfered = true;
           const cur = (await inner.get(id))!;
           const ok = { safety: 'ok' as const, translation: { text: 'B 번역', changes: [] } };
-          await inner.update(id, cur.version, recordStanceResult(cur.room, 'B', 'b', [], ok));
+          await inner.update(id, cur.version, recordStanceResult(cur.room, 'B', 'b', ok));
         }
         return inner.update(id, version, room);
       },
@@ -229,50 +234,28 @@ describe('행동', () => {
     });
   });
 
-  test('retranslate passes keep phrases and previous translation', async () => {
+  test('retranslate sends previous translation and ignores a legacy keepPhrase field', async () => {
     const { svc, ai } = setup();
     const { roomId, tA } = await writingRoom(svc);
-    await svc.act(roomId, tA, { type: 'submitStance', text: '너는 늘 늦어. 나는 서운해' });
-
-    const once = await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '서운해' });
-    expect(ai.calls.translate[1]).toMatchObject({
-      original: '너는 늘 늦어. 나는 서운해',
-      keepPhrases: ['서운해'],
-      previousTranslation: '번역문-1',
-      clarification: null,
-    });
-    expect(once.myDraft).toMatchObject({ keepPhrases: ['서운해'], translation: { text: '번역문-2' } });
-
-    await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '늘 늦어' });
-    await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '서운해' });
-    const plain = await svc.act(roomId, tA, { type: 'retranslate' });
-    expect(ai.calls.translate[2]).toMatchObject({ keepPhrases: ['서운해', '늘 늦어'], previousTranslation: '번역문-2' });
-    expect(ai.calls.translate[3].keepPhrases).toEqual(['서운해', '늘 늦어']);
-    expect(ai.calls.translate[4]).toMatchObject({ keepPhrases: ['서운해', '늘 늦어'], previousTranslation: '번역문-4' });
-    expect(plain.myDraft?.keepPhrases).toEqual(['서운해', '늘 늦어']);
+    await svc.act(roomId, tA, { type: 'submitStance', text: '늘 늦어서 서운해' });
+    const view = await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '서운해' });
+    expect(ai.calls.translate[1]).toMatchObject({ original: '늘 늦어서 서운해', previousTranslation: '번역문-1' });
+    expect(ai.calls.translate[1]).not.toHaveProperty('keepPhrases');
+    expect(view.myDraft).toEqual({ original: '늘 늦어서 서운해', translation: { text: '번역문-2', changes: [] }, approved: false });
   });
 
   test('retranslate of a supplement under review goes to the supplement', async () => {
     const { svc, ai } = setup();
     const { roomId, tA, tB } = await deliveredRoom(svc);
-    await svc.act(roomId, tA, { type: 'requestClarification', phrase: '번역문', question: '왜요?' });
+    await askAndSend(svc, roomId, tA, '번역문', '왜요?'); // 질문 번역 = 번역문-3
     await svc.act(roomId, tB, { type: 'submitSupplement', text: '사실은 피곤했어' });
-    const view = await svc.act(roomId, tB, { type: 'retranslate', keepPhrase: '피곤했어' });
+    const view = await svc.act(roomId, tB, { type: 'retranslate' });
     expect(ai.calls.translate.at(-1)).toMatchObject({
       original: '사실은 피곤했어',
-      keepPhrases: ['피곤했어'],
-      previousTranslation: '번역문-3',
-      clarification: { phrase: '번역문', question: '왜요?' },
+      previousTranslation: '번역문-4',
+      clarification: { phrase: '번역문', question: '번역문-3' },
     });
-    expect(view.incoming?.draft).toMatchObject({ keepPhrases: ['피곤했어'], translation: { text: '번역문-4' } });
-  });
-
-  test('keepPhrase not in original is invalid_input', async () => {
-    const { svc, ai } = setup();
-    const { roomId, tA } = await writingRoom(svc);
-    await svc.act(roomId, tA, { type: 'submitStance', text: '나는 서운해' });
-    await expectServiceError(svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '화나' }), 'invalid_input', 400);
-    expect(ai.calls.translate).toHaveLength(1);
+    expect(view.incoming?.draft).toMatchObject({ translation: { text: '번역문-5' } });
   });
 
   test('retranslate without a draft is invalid_state', async () => {
@@ -285,41 +268,40 @@ describe('행동', () => {
   test('declining a clarification reaches the receiver', async () => {
     const { svc } = setup();
     const { roomId, tA, tB } = await deliveredRoom(svc);
-    await svc.act(roomId, tA, { type: 'requestClarification', phrase: '번역문', question: '왜요?' });
+    await askAndSend(svc, roomId, tA, '번역문', '왜요?');
     await svc.act(roomId, tB, { type: 'declineClarification' });
     expect((await svc.view(roomId, tA)).myRequest?.status).toBe('declined');
   });
 
-  test('notify is called after each successful save and its failure is swallowed', async () => {
-    const { svc, notify } = setup();
+  test('notify runs after the response for each successful save; failures are swallowed', async () => {
+    const { svc, notify, flush } = setup();
     const { roomId, token: tA } = await svc.create(FRIEND);
-    expect(notify).toHaveBeenLastCalledWith(roomId);
-    const { token: tB } = await svc.join(roomId);
-    await svc.act(roomId, tA, { type: 'submitProfile', hurtBy: 'a', hearWell: 'b' });
-    expect(notify).toHaveBeenCalledTimes(3);
-
-    // 실패한 행동 뒤에는 알리지 않는다
+    await svc.join(roomId);
+    expect(notify).not.toHaveBeenCalled();
+    await flush();
+    expect(notify).toHaveBeenCalledTimes(1);
     await expectServiceError(svc.act(roomId, tA, { type: 'approve' }), 'invalid_state', 409);
-    await expectServiceError(svc.act(roomId, tA, { type: 'nope' }), 'invalid_input', 400);
-    expect(notify).toHaveBeenCalledTimes(3);
-
+    await flush();
+    expect(notify).toHaveBeenCalledTimes(1);
     notify.mockRejectedValue(new Error('realtime down'));
-    const view = await svc.act(roomId, tB, { type: 'submitProfile', hurtBy: 'c', hearWell: 'd' });
-    expect(view.stage).toBe('write');
-    expect(notify).toHaveBeenCalledTimes(4);
+    await svc.act(roomId, tA, { type: 'submitProfile', hurtBy: 'a', hearWell: 'b' });
+    await expect(flush()).resolves.toBeUndefined();
+    expect(notify).toHaveBeenCalledTimes(2);
     expect(consoleError).toHaveBeenCalled();
   });
 
   test('approve that delivers saves sharedWant and notifies again', async () => {
-    const { svc, notify } = setup();
+    const { svc, notify, flush } = setup();
     const { roomId, tA, tB } = await writingRoom(svc);
     await svc.act(roomId, tA, { type: 'submitStance', text: 'A' });
     await svc.act(roomId, tB, { type: 'submitStance', text: 'B' });
     await svc.act(roomId, tA, { type: 'approve' });
+    await flush();
     notify.mockClear();
     const view = await svc.act(roomId, tB, { type: 'approve' });
     expect(view.sharedWant).toBe('둘 다 서로를 아껴요');
     expect((await svc.view(roomId, tA)).sharedWant).toBe('둘 다 서로를 아껴요');
+    await flush();
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
@@ -348,5 +330,229 @@ describe('행동', () => {
     expect(a.sharedWant).toBeNull();
     expect(b.sharedWant).toBeNull();
     expect(ai.calls.sharedWant).toHaveLength(1);
+  });
+});
+
+type Svc = ReturnType<typeof setup>['svc'];
+
+describe('상대 프로필을 기다리지 않고 쓰기', () => {
+  async function joined(svc: Svc) {
+    const { roomId, token: tA } = await svc.create(FRIEND);
+    const { token: tB } = await svc.join(roomId);
+    return { roomId, tA, tB };
+  }
+
+  test('stance before partner profile waits, then translates after partner profile', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    expect((await svc.view(roomId, tA)).stage).toBe('profile');
+    await svc.act(roomId, tA, { type: 'submitProfile', hurtBy: 'a', hearWell: 'b' });
+    const waiting = await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    expect(waiting.stage).toBe('waiting_translation');
+    expect(ai.calls.translate).toHaveLength(0);
+
+    await svc.act(roomId, tB, { type: 'submitProfile', hurtBy: 'B상처', hearWell: 'B잘들림' });
+    expect((await svc.view(roomId, tA)).stage).toBe('waiting_translation');
+    await flush();
+    expect(ai.calls.translate).toHaveLength(1);
+    expect(ai.calls.translate[0]).toMatchObject({
+      original: 'A 원문',
+      recipientProfile: { hurtBy: 'B상처', hearWell: 'B잘들림' },
+    });
+    expect((await svc.view(roomId, tA)).stage).toBe('review');
+  });
+
+  test('skipped partner gets a translation without profile', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    const v = await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    expect(v.stage).toBe('review');
+    expect(ai.calls.translate[0].recipientProfile).toBeNull();
+    await flush();
+  });
+
+  test('pending saved after partner decided still gets translated', async () => {
+    const { svc, store, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    const stale = await store.get(roomId);
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    vi.spyOn(store, 'get').mockResolvedValueOnce(stale);
+    expect((await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' })).stage).toBe('waiting_translation');
+    await flush();
+    expect(ai.calls.translate).toHaveLength(1);
+    expect((await svc.view(roomId, tA)).stage).toBe('review');
+  });
+
+  test('deferred translation failure marks pending failed and retry translates', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    ai.translateImpl = async () => {
+      throw new AiUnavailableError();
+    };
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    expect((await svc.view(roomId, tA)).pending).toEqual({ original: 'A 원문', failed: true });
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: '번역', changes: [] } });
+    const v = await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    expect(v).toMatchObject({ stage: 'review', pending: null });
+  });
+
+  test('blocked deferred translation counts toward closing', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: '위협' });
+    ai.translateImpl = async () => ({ safety: 'blocked', category: 'threat' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    expect(await svc.view(roomId, tA)).toMatchObject({ stage: 'blocked', rewritesLeft: 2 });
+  });
+
+  test('deferred translation sends null profile when partner skipped', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    expect(ai.calls.translate[0].recipientProfile).toBeNull();
+  });
+
+  test('save failure after deferred translation marks pending failed', async () => {
+    const { svc, store, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    vi.spyOn(store, 'update')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false);
+    await flush();
+    expect((await svc.view(roomId, tA)).pending).toEqual({ original: 'A 원문', failed: true });
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  test('transient load failure at the start of the deferred task marks pending failed', async () => {
+    const { svc, store, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    vi.spyOn(store, 'get').mockRejectedValueOnce(new Error('transient'));
+    await flush();
+    expect((await svc.view(roomId, tA)).pending).toEqual({ original: 'A 원문', failed: true });
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  test('failing failure-save after AI unavailable is logged', async () => {
+    const { svc, ai, store, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    ai.translateImpl = async () => {
+      throw new AiUnavailableError();
+    };
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    vi.spyOn(store, 'update').mockRejectedValue(new Error('db down'));
+    consoleError.mockClear();
+    await flush();
+    expect(consoleError).toHaveBeenCalled();
+    const logged = consoleError.mock.calls.map((c: unknown[]) => c.map(String).join(' ')).join('\n');
+    expect(logged).toContain('실패 표시');
+  });
+
+  test('resubmit within 60s of a stuck pending is rejected, after 60s it translates', async () => {
+    for (const [ms, ok] of [[30_000, false], [61_000, true]] as const) {
+      const { svc, ai, clock } = setup();
+      const { roomId, tA, tB } = await joined(svc);
+      await svc.act(roomId, tA, { type: 'skipProfile' });
+      await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+      await svc.act(roomId, tB, { type: 'skipProfile' }); // 번역은 flush하지 않아 멈춘 상태
+      clock.now = new Date(clock.now.getTime() + ms);
+      const retry = svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+      if (!ok) {
+        await expectServiceError(retry, 'invalid_state', 409);
+        expect(ai.calls.translate).toHaveLength(0);
+      } else {
+        expect(await retry).toMatchObject({ stage: 'review', pending: null });
+        expect(ai.calls.translate).toHaveLength(1);
+      }
+    }
+  });
+
+  test('second stance while deferred translation is pending is rejected', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await expectServiceError(svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' }), 'invalid_state', 409);
+    expect(ai.calls.translate).toHaveLength(0);
+    await flush();
+    expect(ai.calls.translate).toHaveLength(1);
+  });
+});
+
+describe('question drafting', () => {
+  test('question is translated for the original writer and sent only after confirm', async () => {
+    const { svc, ai } = setup();
+    const { roomId, tA, tB } = await deliveredRoom(svc);
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: '번역된 질문', changes: [] } });
+    const drafted = await svc.act(roomId, tA, { type: 'draftClarification', phrase: '번역문-2', question: '뭔 소리야' });
+    expect(ai.calls.translate.at(-1)).toMatchObject({
+      original: '뭔 소리야',
+      questionAbout: '번역문-2',
+      clarification: null,
+      recipientProfile: { hurtBy: 'B가 상처받는 말', hearWell: 'B가 잘 듣는 말' },
+    });
+    expect(drafted.myRequest).toMatchObject({ status: 'drafting', question: '번역된 질문' });
+    expect((await svc.view(roomId, tB)).incoming).toBeNull();
+    expect(JSON.stringify(await svc.view(roomId, tB))).not.toContain('뭔 소리야');
+
+    const sent = await svc.act(roomId, tA, { type: 'sendClarification' });
+    expect(sent.myRequest?.status).toBe('awaiting_sender');
+    const bView = await svc.view(roomId, tB);
+    expect(bView.incoming?.question).toBe('번역된 질문');
+    expect(JSON.stringify(bView)).not.toContain('뭔 소리야');
+
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: '보충 번역', changes: [] } });
+    await svc.act(roomId, tB, { type: 'submitSupplement', text: '보충 원문' });
+    expect(ai.calls.translate.at(-1)?.clarification).toEqual({ phrase: '번역문-2', question: '번역된 질문' });
+  });
+
+  test('discard returns to no request; AI is not called for invalid phrase', async () => {
+    const { svc, ai } = setup();
+    const { roomId, tA } = await deliveredRoom(svc);
+    await svc.act(roomId, tA, { type: 'draftClarification', phrase: '번역문-2', question: 'q' });
+    expect((await svc.act(roomId, tA, { type: 'discardClarification' })).myRequest).toBeNull();
+    const calls = ai.calls.translate.length;
+    await expectServiceError(svc.act(roomId, tA, { type: 'draftClarification', phrase: '없는 문장', question: 'q' }), 'invalid_input', 400);
+    expect(ai.calls.translate).toHaveLength(calls);
+  });
+
+  test('blocked question shows questionBlocked and counts', async () => {
+    const { svc, ai } = setup();
+    const { roomId, tA } = await deliveredRoom(svc);
+    ai.translateImpl = async () => ({ safety: 'blocked', category: 'threat' });
+    const v = await svc.act(roomId, tA, { type: 'draftClarification', phrase: '번역문-2', question: '위협' });
+    expect(v).toMatchObject({ questionBlocked: true, myRequest: null, rewritesLeft: 2, stage: 'delivered' });
+  });
+
+  test('draftClarification accepts a 1000-char sentence and rejects 1001', async () => {
+    const { svc, ai } = setup();
+    const long = `${'가'.repeat(999)}.`; // 1000자
+    let n = 0;
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: ++n === 2 ? `${long}가` : `번역문-${n}`, changes: [] } });
+    const { roomId, tA } = await deliveredRoom(svc); // B의 번역문 = long + '가' (1001자)
+    await expectServiceError(svc.act(roomId, tA, { type: 'draftClarification', phrase: `${long}가`, question: 'q' }), 'invalid_input', 400);
+    const v = await svc.act(roomId, tA, { type: 'draftClarification', phrase: long, question: 'q' });
+    expect(v.myRequest?.status).toBe('drafting');
   });
 });

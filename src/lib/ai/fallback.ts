@@ -22,7 +22,10 @@ export function withDemoFallback(
           ? responses.translations[key]
           : undefined;
         if (!stored) throw e;
-        return { safety: 'ok', translation: structuredClone(stored) };
+        const translation = structuredClone(stored);
+        // 프로필을 건너뛴 상대에게는 근거로 삼을 프로필이 없으므로 저장된 근거를 지운다
+        if (input.recipientProfile === null) for (const c of translation.changes) c.profileBasis = null;
+        return { safety: 'ok', translation };
       }
     },
     async sharedWant(input) {

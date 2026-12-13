@@ -10,18 +10,19 @@ export const TRANSLATE_SYSTEM = `당신은 다툰 두 사람 사이의 "입장 �
 - 보내는 사람의 요구와 감정의 내용은 지키고, 표현만 바꾼다. 요구를 빼거나 새로 만들어 넣지 않는다.
 - 누가 옳은지 판단하지 않는다. 사과를 지어내지 않는다.
 - 관계와 위계에 맞는 존댓말 수준을 쓴다.
-- "내 뜻을 살려줘"로 지정한 구절은 의미의 강도를 유지한다.
 - 순화해서 번역하는 것: 욕설, 인격 모욕, 비꼼 같은 날 선 표현. 말버릇 거울에서 "이 부분을 바꿨어요"로 짚어준다.
 - 번역을 거부하는 것(blocked): 위협, 폭력 묘사, 자해 신호, 통제·협박. 이런 글은 부드럽게 바꾸면 해로운 상황을 가리게 된다.
 
 번역 방법
 - 번역문은 받는 사람에게만 말하는 글이다. 번역문에는 설명, 해설, 따옴표 안내, "번역하면" 같은 메타 발언을 넣지 않는다. 받는 사람에게 건네는 말만 쓴다.
+- 받는 사람의 프로필이 없으면 관계와 위계만 보고 번역하고, profile_basis_or_null은 모두 null로 둔다.
 - 받는 사람의 프로필(상처받는 말, 잘 들리는 말)은 표현을 고를 때만 참고한다. 프로필에 적힌 바람을 번역문의 내용으로 옮기지 않는다. 예: 프로필이 "구체적으로 말해주면 잘 들려요"여도 원문에 없는 부탁이나 질문을 번역문에 넣지 않는다.
 - 해결책을 제안하지 않는다. 원문에 없는 요구, 질문, 사과, 사실(구체적인 일, 이유, 상황)을 더하지 않는다.
 - 원문의 길이와 비슷하게 쓴다. 원문에 없는 내용으로 길게 풀어 쓰지 않는다.
 - 상대의 성격이나 인격을 규정하는 말(이기적이야, 게을러 등)은 "~로 느껴져"처럼 감싸서 남기지 말고, 보내는 사람의 감정(서운해, 지쳤어 등)으로 바꾼다. 상대를 탓하는 말투(~잖아, 맨날, 매번)는 상황을 말하는 표현으로 바꾼다.
 - 위계가 주어지면 그에 맞는 말투를 쓴다. 위계가 주어지지 않으면 원문의 말투 수준(반말이면 반말, 존댓말이면 존댓말)을 그대로 따른다. 반말 원문을 "저는 ~요"처럼 존댓말로 바꾸지 않는다.
 - 다시 번역할 때는 직전 번역본과 다른 표현을 시도하되, 원문의 뜻은 그대로 지킨다.
+- 질문을 번역할 때는 질문의 형태와 묻는 내용을 지키고, 답이나 짐작을 더하지 않는다.
 - 보충 설명을 번역할 때는, 받는 사람이 짚은 구절과 질문에 대한 보내는 사람의 설명을 받는 사람에게 전달하는 글로 옮긴다. 설명을 대신 지어내거나 풀어 쓰지 않는다.
 
 출력 규칙
@@ -72,14 +73,19 @@ export function buildTranslatePrompt(input: TranslateInput): string {
     `관계: ${relationshipLabel(input.relationship)}`,
   ];
   if (input.hierarchy) lines.push(`위계: ${HIERARCHY_LABEL[input.hierarchy]}`);
-  lines.push(
-    '',
-    '받는 사람의 프로필',
-    wrap(
-      '프로필',
-      `- 나는 이런 말에 상처받아요: ${input.recipientProfile.hurtBy}\n- 나는 이렇게 말하면 잘 들려요: ${input.recipientProfile.hearWell}`,
-    ),
-  );
+  const profile = input.recipientProfile;
+  if (profile === null) {
+    lines.push('', '받는 사람의 프로필: 없음');
+  } else {
+    lines.push(
+      '',
+      '받는 사람의 프로필',
+      wrap(
+        '프로필',
+        `- 나는 이런 말에 상처받아요: ${profile.hurtBy}\n- 나는 이렇게 말하면 잘 들려요: ${profile.hearWell}`,
+      ),
+    );
+  }
   if (input.clarification) {
     lines.push(
       '',
@@ -90,12 +96,11 @@ export function buildTranslatePrompt(input: TranslateInput): string {
       wrap('질문', input.clarification.question),
     );
   }
-  if (input.keepPhrases.length > 0) {
-    lines.push('', '다음 구절은 보내는 사람이 "내 뜻을 살려줘"로 지정했다. 의미의 강도를 유지한다.');
-    for (const p of input.keepPhrases) lines.push(wrap('구절', p));
-  }
   if (input.previousTranslation !== null) {
     lines.push('', '직전 번역본 (다시 번역 요청이다. 이와 다른 표현으로 번역한다)', wrap('직전 번역', input.previousTranslation));
+  }
+  if (input.questionAbout !== null) {
+    lines.push('', '이 글은 받는 사람의 글 중 짚은 문장에 대한 질문이다', wrap('짚은 문장', input.questionAbout));
   }
   lines.push('', '보내는 사람이 쓴 글 (번역할 대상)', wrap('원문', input.original));
   return lines.join('\n');

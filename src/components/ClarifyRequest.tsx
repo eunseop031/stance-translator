@@ -1,62 +1,43 @@
 'use client';
 import { useState } from 'react';
 import { COPY } from '@/lib/copy';
+import { splitSentences } from '@/lib/sentences';
+import { BlockedNotice } from './BlockedNotice';
+import { ProgressNote } from './ProgressNote';
 import { alertText, btn, btnDemo, btnSub, errorMessage, field, fieldLabel, markText } from './ui';
 
 interface Props {
   receivedText: string;
-  onSubmit: (phrase: string, question: string) => Promise<void> | void;
+  /** 번역된 질문을 확인하는 중이면 값이 있다. question은 번역본이다. */
+  draft: { phrase: string; question: string } | null;
+  blocked: boolean;
+  rewritesLeft: number;
+  onDraft: (phrase: string, question: string) => Promise<void>;
+  onSend: () => Promise<void>;
+  onDiscard: () => Promise<void>;
   demo?: { phrase: string; question: string };
 }
 
-const PHRASE_MAX = 100;
 const QUESTION_MAX = 200;
 
-/** 공백으로 나눈 어절과 받은 글 안의 위치. */
-function tokenize(text: string): { word: string; start: number; end: number }[] {
-  return [...text.matchAll(/\S+/g)].map((m) => ({ word: m[0], start: m.index, end: m.index + m[0].length }));
-}
-
-/** 받은 번역문에서 구절을 골라 질문을 보낸다. 보내기 전에 안내를 한 번 더 보여 준다. */
-export function ClarifyRequest({ receivedText, onSubmit, demo }: Props) {
-  const tokens = tokenize(receivedText);
-  const [open, setOpen] = useState(false);
-  const [range, setRange] = useState<[number, number] | null>(null);
+/** 받은 글에서 문장 하나를 골라 질문한다. 질문은 번역본을 확인한 뒤에 보낸다. */
+export function ClarifyRequest({ receivedText, draft, blocked, onDraft, onSend, onDiscard, demo }: Props) {
+  const sentences = splitSentences(receivedText);
+  const [open, setOpen] = useState(draft !== null || blocked);
+  const [picked, setPicked] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const phrase = range ? receivedText.slice(tokens[range[0]].start, tokens[range[1]].end) : '';
-  const tooLong = phrase.length > PHRASE_MAX;
-  const canSubmit = phrase !== '' && !tooLong && question.trim() !== '';
+  const canDraft = picked !== null && question.trim() !== '';
 
-  function pick(i: number) {
-    setRange((r) => {
-      if (!r || (i >= r[0] && i <= r[1])) return [i, i];
-      return [Math.min(r[0], i), Math.max(r[1], i)];
-    });
-  }
-
-  function fillDemo() {
-    if (!demo) return;
-    const start = receivedText.indexOf(demo.phrase);
-    if (start >= 0) {
-      const lo = tokens.findIndex((t) => t.end > start);
-      const hi = tokens.findIndex((t) => t.end >= start + demo.phrase.length);
-      if (lo >= 0 && hi >= 0) setRange([lo, hi]);
-    }
-    setQuestion(demo.question);
-  }
-
-  async function send() {
+  async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(phrase, question);
+      await fn();
     } catch (e) {
       setError(errorMessage(e));
-      setConfirming(false);
     } finally {
       setBusy(false);
     }
@@ -70,18 +51,20 @@ export function ClarifyRequest({ receivedText, onSubmit, demo }: Props) {
     );
   }
 
-  if (confirming) {
+  if (draft) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="self-start"><mark className={markText}>{phrase}</mark></p>
-        <p className="text-body">{question}</p>
+        <p className="self-start"><mark className={markText}>{draft.phrase}</mark></p>
+        <h3 className="text-[15px] font-medium text-ink">{COPY.deliveredAs}</h3>
+        <p className="text-body">{draft.question}</p>
         <p className="text-[13px] text-muted">{COPY.talkMoreNotice}</p>
+        {error && <p role="alert" className={alertText}>{error}</p>}
         <div className="flex gap-2">
-          <button type="button" className={btn} disabled={busy} onClick={() => void send()}>
-            확인
+          <button type="button" className={btn} disabled={busy} onClick={() => void run(onSend)}>
+            {COPY.send}
           </button>
-          <button type="button" className={btnSub} disabled={busy} onClick={() => setConfirming(false)}>
-            취소
+          <button type="button" className={btnSub} disabled={busy} onClick={() => void run(onDiscard)}>
+            {COPY.rewrite}
           </button>
         </div>
       </div>
@@ -93,24 +76,24 @@ export function ClarifyRequest({ receivedText, onSubmit, demo }: Props) {
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSubmit) setConfirming(true);
+        if (canDraft && !busy) void run(() => onDraft(picked, question));
       }}
     >
-      <p className="text-[15px] font-medium text-ink">궁금한 구절을 눌러 고르세요</p>
-      <p className="flex flex-wrap gap-1">
-        {tokens.map((t, i) => (
+      {blocked && <BlockedNotice kind="question" rewritesLeft={0} />}
+      <p className="text-[15px] font-medium text-ink">궁금한 문장을 눌러 고르세요</p>
+      <div className="flex flex-col gap-1">
+        {sentences.map((s, i) => (
           <button
             key={i}
             type="button"
-            aria-pressed={!!range && i >= range[0] && i <= range[1]}
-            className="min-h-11 rounded-md border border-hairline bg-canvas px-2.5 font-serif text-[16px] text-ink transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-primary/30 aria-pressed:border-transparent aria-pressed:bg-mark"
-            onClick={() => pick(i)}
+            aria-pressed={picked === s}
+            className="min-h-11 rounded-md border border-hairline bg-canvas px-2.5 py-2 text-left font-serif text-[16px] text-ink transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-primary/30 aria-pressed:border-transparent aria-pressed:bg-mark"
+            onClick={() => setPicked((p) => (p === s ? null : s))}
           >
-            {t.word}
+            {s}
           </button>
         ))}
-      </p>
-      {tooLong && <p role="alert" className={alertText}>구절은 {PHRASE_MAX}자까지 고를 수 있어요</p>}
+      </div>
       <label className={fieldLabel}>
         질문
         <textarea
@@ -121,13 +104,21 @@ export function ClarifyRequest({ receivedText, onSubmit, demo }: Props) {
         />
       </label>
       {demo && (
-        <button type="button" className={btnDemo} onClick={fillDemo}>
+        <button
+          type="button"
+          className={btnDemo}
+          onClick={() => {
+            setPicked(sentences.find((s) => s === demo.phrase) ?? null);
+            setQuestion(demo.question);
+          }}
+        >
           예시 채우기
         </button>
       )}
       {error && <p role="alert" className={alertText}>{error}</p>}
-      <button type="submit" className={btn} disabled={!canSubmit}>
-        {COPY.talkMore}
+      {busy && <ProgressNote />}
+      <button type="submit" className={btn} disabled={!canDraft || busy}>
+        {COPY.tryTranslate}
       </button>
     </form>
   );

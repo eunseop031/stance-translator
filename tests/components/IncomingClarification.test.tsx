@@ -13,19 +13,17 @@ afterEach(() => {
 const draft = {
   original: DEMO_SCRIPT.A.supplement,
   translation: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.A.supplement)],
-  keepPhrases: [],
   approved: false,
 };
 const base: RoomView = {
   roomId: 'r1', me: 'A', stage: 'delivered', partnerStage: 'done',
   relationship: { kind: 'friend', customLabel: null }, hierarchy: null,
-  rewritesLeft: 3, myDraft: null,
+  rewritesLeft: 3, myDraft: null, pending: null,
   received: { text: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.B.stance)].text },
   sharedWant: null,
   myRequest: null,
+  questionBlocked: false,
   incoming: { phrase: '구절', question: '질문?', status: 'awaiting_sender', myBlocked: false, draft: null },
-  reveal: { myConsent: false, partnerConsent: false, canConsent: false },
-  revealed: null,
 };
 const view = (o: Partial<RoomView>): RoomView => ({ ...base, ...o });
 const inc = (o: Partial<NonNullable<RoomView['incoming']>>) => ({ ...base.incoming!, ...o });
@@ -51,8 +49,8 @@ test('reviewing renders MirrorReview; approve and retranslate call act', async (
   const act = vi.fn().mockResolvedValue(undefined);
   render(<Delivered view={view({ incoming: inc({ status: 'reviewing', draft }) })} act={act} />);
   expect(screen.getByText('상대에게 갈 번역')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '"했잖아" 부분은 내 뜻을 살려줘' }));
-  await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'retranslate', keepPhrase: '했잖아' }));
+  fireEvent.click(screen.getByRole('button', { name: '다시 번역' }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'retranslate' }));
   fireEvent.click(await screen.findByRole('button', { name: '승인' }));
   await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'approve' }));
 });
@@ -76,19 +74,16 @@ test('demo: supplement text offered only for A', () => {
   expect(screen.queryByRole('button', { name: '예시 채우기' })).toBeNull();
 });
 
-test('demo: B example fill submits the demo phrase and question', async () => {
+test('demo: B example fill drafts the demo phrase and question', async () => {
   window.history.pushState({}, '', '/?demo=1');
   const act = vi.fn().mockResolvedValue(undefined);
   const received = { text: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.A.stance)].text };
   render(<Delivered view={view({ me: 'B', incoming: null, received })} act={act} />);
   fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
   fireEvent.click(screen.getByRole('button', { name: '예시 채우기' }));
-  fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
-  fireEvent.click(screen.getByRole('button', { name: '확인' }));
+  fireEvent.click(screen.getByRole('button', { name: '번역해 보기' }));
   const { phrase, question } = DEMO_SCRIPT.B.clarification;
-  await waitFor(() =>
-    expect(act).toHaveBeenCalledWith({ type: 'requestClarification', phrase, question }),
-  );
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'draftClarification', phrase, question }));
 });
 
 test('demo example fill hidden for A', () => {

@@ -48,3 +48,12 @@ test('CreateRoomForm omits demo query normally', async () => {
   await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/r/r9'));
   vi.unstubAllGlobals();
 });
+
+test('create button says it is creating while busy', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+  render(<CreateRoomForm />);
+  (await screen.findByRole('button', { name: '방 만들기' })).click();
+  const b = await screen.findByRole('button', { name: '방을 만들고 있어요…' });
+  expect((b as HTMLButtonElement).disabled).toBe(true);
+  vi.unstubAllGlobals();
+});

@@ -29,7 +29,7 @@ export const DEMO_SCRIPT: {
     profile: B_PROFILE,
     stance: '나도 바빠서 그런 건데 매번 잔소리하니까 집에 오기 싫어.',
     clarification: {
-      phrase: '나 혼자만 신경 쓰는 것 같아서',
+      phrase: '요즘 설거지가 쌓여 있으면 나 혼자만 신경 쓰는 것 같아서 서운했어.',
       question: '어떤 때 그렇게 느꼈는지 알려줄래?',
     },
   },
@@ -84,6 +84,11 @@ const translationSupplement: Translation = {
   ],
 };
 
+const translationQuestion: Translation = {
+  text: '어떤 때 그렇게 느꼈는지 알려줄 수 있어?',
+  changes: [],
+};
+
 export const DEMO_RESPONSES: {
   translations: Record<string, Translation>;
   sharedWant: { translationFromA: string; translationFromB: string; text: string };
@@ -92,6 +97,7 @@ export const DEMO_RESPONSES: {
     [normalizeKey(DEMO_SCRIPT.A.stance)]: translationA,
     [normalizeKey(DEMO_SCRIPT.B.stance)]: translationB,
     [normalizeKey(DEMO_SCRIPT.A.supplement)]: translationSupplement,
+    [normalizeKey(DEMO_SCRIPT.B.clarification.question)]: translationQuestion,
   },
   sharedWant: {
     translationFromA: translationA.text,

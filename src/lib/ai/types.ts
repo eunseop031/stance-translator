@@ -2,11 +2,11 @@ import type { Profile, Relationship, TranslateResult } from '@/domain/types';
 
 export interface TranslateInput {
   original: string;
-  recipientProfile: Profile;
+  recipientProfile: Profile | null;
   relationship: Relationship;
   hierarchy: 'sender_senior' | 'recipient_senior' | 'equal' | null;
-  keepPhrases: string[];
   previousTranslation: string | null; // 다시 번역할 때
+  questionAbout: string | null; // 질문을 번역할 때, 질문이 가리키는 문장(받는 사람이 쓴 번역문 속)
   clarification: { phrase: string; question: string } | null; // 보충 설명일 때
 }
 

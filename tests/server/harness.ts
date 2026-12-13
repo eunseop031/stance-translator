@@ -37,17 +37,24 @@ export function setup(opts: { store?: RoomStore } = {}) {
   const ai = fakeAi();
   const clock = { now: new Date(START) };
   const notify = vi.fn<(roomId: string) => Promise<void>>(async () => {});
+  const queue: (() => Promise<void>)[] = [];
   let ids = 0;
   let tokens = 0;
   const svc = createRoomService({
     store,
     ai: ai.client,
     notify,
+    defer: (t) => {
+      queue.push(t);
+    },
     now: () => new Date(clock.now),
     newId: () => `room-${++ids}`,
     newToken: () => `token-${++tokens}`,
   });
-  return { svc, store, ai, clock, notify };
+  const flush = async () => {
+    while (queue.length) await queue.shift()!();
+  };
+  return { svc, store, ai, clock, notify, flush };
 }
 
 export const FRIEND = { relationship: { kind: 'friend', customLabel: null }, hierarchy: null };
@@ -71,4 +78,10 @@ export async function deliveredRoom(svc: Svc) {
   await svc.act(r.roomId, r.tA, { type: 'approve' });
   await svc.act(r.roomId, r.tB, { type: 'approve' });
   return r;
+}
+
+/** 질문 초안을 만들고 바로 보낸다. */
+export async function askAndSend(svc: Svc, roomId: string, token: string, phrase: string, question: string) {
+  await svc.act(roomId, token, { type: 'draftClarification', phrase, question });
+  return svc.act(roomId, token, { type: 'sendClarification' });
 }

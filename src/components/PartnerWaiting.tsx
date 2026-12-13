@@ -1,5 +1,6 @@
 import { COPY } from '@/lib/copy';
 import type { PartnerStage } from '@/domain/view';
+import { WaitingState } from './WaitingState';
 
 const TEXT: Record<PartnerStage, string> = {
   not_joined: '상대를 기다리고 있어요',
@@ -10,8 +11,8 @@ const TEXT: Record<PartnerStage, string> = {
 
 export function PartnerWaiting({ partnerStage }: { partnerStage: PartnerStage }) {
   return (
-    <p role="status" className="py-8 text-center">
-      {TEXT[partnerStage]}
-    </p>
+    <WaitingState text={TEXT[partnerStage]} still={partnerStage === 'done'}>
+      <p className="text-[15px] text-muted">이 화면은 저절로 넘어가요</p>
+    </WaitingState>
   );
 }

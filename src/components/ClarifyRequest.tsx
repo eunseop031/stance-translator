@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { COPY } from '@/lib/copy';
-import { btn, btnSub, errorMessage, field } from './ui';
+import { alertText, btn, btnDemo, btnSub, errorMessage, field, fieldLabel, markText } from './ui';
 
 interface Props {
   receivedText: string;
@@ -73,9 +73,9 @@ export function ClarifyRequest({ receivedText, onSubmit, demo }: Props) {
   if (confirming) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="rounded-lg border border-foreground/30 p-3">{phrase}</p>
-        <p>{question}</p>
-        <p>{COPY.talkMoreNotice}</p>
+        <p className="self-start"><mark className={markText}>{phrase}</mark></p>
+        <p className="text-body">{question}</p>
+        <p className="text-[13px] text-muted">{COPY.talkMoreNotice}</p>
         <div className="flex gap-2">
           <button type="button" className={btn} disabled={busy} onClick={() => void send()}>
             확인
@@ -96,22 +96,22 @@ export function ClarifyRequest({ receivedText, onSubmit, demo }: Props) {
         if (canSubmit) setConfirming(true);
       }}
     >
-      <p className="font-medium">궁금한 구절을 눌러 고르세요</p>
+      <p className="text-[15px] font-medium text-ink">궁금한 구절을 눌러 고르세요</p>
       <p className="flex flex-wrap gap-1">
         {tokens.map((t, i) => (
           <button
             key={i}
             type="button"
             aria-pressed={!!range && i >= range[0] && i <= range[1]}
-            className="min-h-11 rounded border border-foreground/30 px-2 aria-pressed:bg-yellow-200 aria-pressed:text-black"
+            className="min-h-11 rounded-md border border-hairline bg-canvas px-2.5 font-serif text-[16px] text-ink transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-primary/30 aria-pressed:border-transparent aria-pressed:bg-mark"
             onClick={() => pick(i)}
           >
             {t.word}
           </button>
         ))}
       </p>
-      {tooLong && <p role="alert">구절은 {PHRASE_MAX}자까지 고를 수 있어요</p>}
-      <label className="flex flex-col gap-2 font-medium">
+      {tooLong && <p role="alert" className={alertText}>구절은 {PHRASE_MAX}자까지 고를 수 있어요</p>}
+      <label className={fieldLabel}>
         질문
         <textarea
           className={`${field} min-h-24 font-normal`}
@@ -121,11 +121,11 @@ export function ClarifyRequest({ receivedText, onSubmit, demo }: Props) {
         />
       </label>
       {demo && (
-        <button type="button" className={btnSub} onClick={fillDemo}>
+        <button type="button" className={btnDemo} onClick={fillDemo}>
           예시 채우기
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className={alertText}>{error}</p>}
       <button type="submit" className={btn} disabled={!canSubmit}>
         {COPY.talkMore}
       </button>

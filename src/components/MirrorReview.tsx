@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Change, Draft } from '@/domain/types';
 import { COPY } from '@/lib/copy';
 import { segmentByPhrases } from '@/lib/highlight';
-import { btn, btnSub, errorMessage } from './ui';
+import { alertText, btn, btnSub, btnText, errorMessage, eyebrow, letterCard, letterText, markText, panel } from './ui';
 
 interface Props {
   draft: Draft;
@@ -43,16 +43,16 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <section>
-        <h2 className="text-sm font-medium opacity-60">내가 쓴 글</h2>
-        <p className="whitespace-pre-wrap">
+    <div className="flex flex-col gap-5">
+      <section className={panel}>
+        <h2 className={eyebrow}>내가 쓴 글</h2>
+        <p className="whitespace-pre-wrap text-body">
           {segmentByPhrases(
             draft.original,
             changes.map((c) => c.original),
           ).map((s, i) =>
             s.marked ? (
-              <mark key={i} className="rounded bg-yellow-200 px-0.5 text-black">
+              <mark key={i} className={markText}>
                 {s.text}
               </mark>
             ) : (
@@ -61,24 +61,24 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
           )}
         </p>
       </section>
-      <section>
-        <h2 className="text-sm font-medium opacity-60">상대에게 갈 번역</h2>
-        <p className="whitespace-pre-wrap font-medium">{draft.translation.text}</p>
+      <section className={letterCard}>
+        <h2 className={eyebrow}>상대에게 갈 번역</h2>
+        <p className={letterText}>{draft.translation.text}</p>
       </section>
       {changes.length > 0 && (
-        <section>
-          <h2 className="text-sm font-medium opacity-60">바뀐 부분</h2>
-          <ul className="flex flex-col gap-2 text-sm">
+        <section className="flex flex-col gap-1">
+          <h2 className={eyebrow}>바뀐 부분</h2>
+          <ul className="flex flex-col divide-y divide-hairline">
             {changes.map((c, i) => (
-              <li key={`${i}:${c.original}`}>
-                <p>{changeLine(c)}</p>
-                {c.profileBasis && <p className="pl-3 opacity-70">{COPY.profileBasis(c.profileBasis)}</p>}
+              <li key={`${i}:${c.original}`} className="flex flex-col gap-1 py-4 text-[15px] leading-relaxed">
+                <p className="text-ink">{changeLine(c)}</p>
+                {c.profileBasis && <p className="text-[13px] text-muted">{COPY.profileBasis(c.profileBasis)}</p>}
                 {draft.keepPhrases.includes(c.original) ? (
-                  <p className="mt-1 opacity-70">내 뜻을 살렸어요</p>
+                  <p className="mt-1 text-[13px] font-medium text-primary">내 뜻을 살렸어요</p>
                 ) : canKeep(c.original) ? (
                   <button
                     type="button"
-                    className={`${btnSub} mt-1`}
+                    className={btnText}
                     disabled={disabled}
                     onClick={() => void run('retranslate', () => onRetranslate(c.original))}
                   >
@@ -90,7 +90,7 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
           </ul>
         </section>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className={alertText}>{error}</p>}
       <div className="flex gap-2">
         <button type="button" className={btn} disabled={disabled} onClick={() => void run('approve', onApprove)}>
           {COPY.approve}

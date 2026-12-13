@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { COPY } from '@/lib/copy';
 import type { Profile } from '@/domain/types';
-import { btn, btnSub, errorMessage, field } from './ui';
+import { alertText, btn, btnDemo, errorMessage, field, fieldLabel } from './ui';
 
 interface Props {
   onSubmit: (profile: Profile) => Promise<void>;
@@ -29,29 +29,29 @@ export function ProfileForm({ onSubmit, demoProfile }: Props) {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <label className="flex flex-col gap-2 font-medium">
+      <label className={fieldLabel}>
         {COPY.profileHurtBy}
         <textarea className={`${field} min-h-24 font-normal`} value={hurtBy} maxLength={200} disabled={busy}
           onChange={(e) => setHurtBy(e.target.value)} />
       </label>
-      <label className="flex flex-col gap-2 font-medium">
+      <label className={fieldLabel}>
         {COPY.profileHearWell}
         <textarea className={`${field} min-h-24 font-normal`} value={hearWell} maxLength={200} disabled={busy}
           onChange={(e) => setHearWell(e.target.value)} />
       </label>
       {demoProfile && (
-        <button type="button" className={btnSub} disabled={busy}
+        <button type="button" className={btnDemo} disabled={busy}
           onClick={() => { setHurtBy(demoProfile.hurtBy); setHearWell(demoProfile.hearWell); }}>
           예시 채우기
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className={alertText}>{error}</p>}
       <button type="submit" className={btn} disabled={busy || hurtBy.trim() === '' || hearWell.trim() === ''}>
         다음
       </button>

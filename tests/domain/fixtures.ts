@@ -38,7 +38,6 @@ export function writingRoomWithStances(): Room {
   const draft = (original: string) => ({
     original,
     translation: { text: `번역:${original}`, changes: [] },
-    keepPhrases: [],
     approved: false,
   });
   room.participants.A.stance = draft('A의 글');
@@ -49,7 +48,6 @@ export function writingRoomWithStances(): Room {
 const approvedDraft = (original: string) => ({
   original,
   translation: { text: `번역:${original}`, changes: [] },
-  keepPhrases: [],
   approved: true,
 });
 
@@ -74,7 +72,6 @@ export function clarifyingRoom(status: 'awaiting_sender' | 'reviewing' = 'awaiti
         ? {
             original: 'A의 보충',
             translation: { text: '번역:A의 보충', changes: [] },
-            keepPhrases: [],
             approved: false,
           }
         : null,

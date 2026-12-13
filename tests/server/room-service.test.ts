@@ -174,7 +174,7 @@ describe('행동', () => {
           interfered = true;
           const cur = (await inner.get(id))!;
           const ok = { safety: 'ok' as const, translation: { text: 'B 번역', changes: [] } };
-          await inner.update(id, cur.version, recordStanceResult(cur.room, 'B', 'b', [], ok));
+          await inner.update(id, cur.version, recordStanceResult(cur.room, 'B', 'b', ok));
         }
         return inner.update(id, version, room);
       },
@@ -229,27 +229,14 @@ describe('행동', () => {
     });
   });
 
-  test('retranslate passes keep phrases and previous translation', async () => {
+  test('retranslate sends previous translation and ignores a legacy keepPhrase field', async () => {
     const { svc, ai } = setup();
     const { roomId, tA } = await writingRoom(svc);
-    await svc.act(roomId, tA, { type: 'submitStance', text: '너는 늘 늦어. 나는 서운해' });
-
-    const once = await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '서운해' });
-    expect(ai.calls.translate[1]).toMatchObject({
-      original: '너는 늘 늦어. 나는 서운해',
-      keepPhrases: ['서운해'],
-      previousTranslation: '번역문-1',
-      clarification: null,
-    });
-    expect(once.myDraft).toMatchObject({ keepPhrases: ['서운해'], translation: { text: '번역문-2' } });
-
-    await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '늘 늦어' });
-    await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '서운해' });
-    const plain = await svc.act(roomId, tA, { type: 'retranslate' });
-    expect(ai.calls.translate[2]).toMatchObject({ keepPhrases: ['서운해', '늘 늦어'], previousTranslation: '번역문-2' });
-    expect(ai.calls.translate[3].keepPhrases).toEqual(['서운해', '늘 늦어']);
-    expect(ai.calls.translate[4]).toMatchObject({ keepPhrases: ['서운해', '늘 늦어'], previousTranslation: '번역문-4' });
-    expect(plain.myDraft?.keepPhrases).toEqual(['서운해', '늘 늦어']);
+    await svc.act(roomId, tA, { type: 'submitStance', text: '늘 늦어서 서운해' });
+    const view = await svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '서운해' });
+    expect(ai.calls.translate[1]).toMatchObject({ original: '늘 늦어서 서운해', previousTranslation: '번역문-1' });
+    expect(ai.calls.translate[1]).not.toHaveProperty('keepPhrases');
+    expect(view.myDraft).toEqual({ original: '늘 늦어서 서운해', translation: { text: '번역문-2', changes: [] }, approved: false });
   });
 
   test('retranslate of a supplement under review goes to the supplement', async () => {
@@ -257,22 +244,13 @@ describe('행동', () => {
     const { roomId, tA, tB } = await deliveredRoom(svc);
     await svc.act(roomId, tA, { type: 'requestClarification', phrase: '번역문', question: '왜요?' });
     await svc.act(roomId, tB, { type: 'submitSupplement', text: '사실은 피곤했어' });
-    const view = await svc.act(roomId, tB, { type: 'retranslate', keepPhrase: '피곤했어' });
+    const view = await svc.act(roomId, tB, { type: 'retranslate' });
     expect(ai.calls.translate.at(-1)).toMatchObject({
       original: '사실은 피곤했어',
-      keepPhrases: ['피곤했어'],
       previousTranslation: '번역문-3',
       clarification: { phrase: '번역문', question: '왜요?' },
     });
-    expect(view.incoming?.draft).toMatchObject({ keepPhrases: ['피곤했어'], translation: { text: '번역문-4' } });
-  });
-
-  test('keepPhrase not in original is invalid_input', async () => {
-    const { svc, ai } = setup();
-    const { roomId, tA } = await writingRoom(svc);
-    await svc.act(roomId, tA, { type: 'submitStance', text: '나는 서운해' });
-    await expectServiceError(svc.act(roomId, tA, { type: 'retranslate', keepPhrase: '화나' }), 'invalid_input', 400);
-    expect(ai.calls.translate).toHaveLength(1);
+    expect(view.incoming?.draft).toMatchObject({ translation: { text: '번역문-4' } });
   });
 
   test('retranslate without a draft is invalid_state', async () => {

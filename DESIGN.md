@@ -71,7 +71,6 @@
 
 - **주 버튼 `btn`**: primary 바탕, on-primary 글자, 높이 44px 이상(터치 대상), 8px 모서리. 눌림은 primary-active. 비활성은 surface-strong 바탕에 muted 글자.
 - **보조 버튼 `btnSub`**: canvas 바탕, 1px hairline, ink 글자. 눌림은 surface-soft.
-- **글자 버튼 `btnText`**: 목록 안의 가벼운 행동(거울의 "내 뜻을 살려줘"). 테두리 없이 primary 글자만, 높이 44px은 지킨다. 목록 항목마다 테두리 버튼을 두면 주 버튼과 무게가 같아져 화면이 붐빈다.
 - **예시 버튼 `btnDemo`**: 시연용 "예시 채우기". 점선 hairline, muted 글자, 작은 글씨. 실제 행동과 헷갈리지 않게 한다.
 - **입력칸 `field`**: canvas 바탕, 1px hairline, 8px 모서리, 안쪽 14px. 포커스 때 테두리가 primary가 되고 3px 바깥 링(primary 15%)이 생긴다.
 - **섹션 이름 `eyebrow`**: caption, muted. "상대가 전하는 말", "바뀐 부분" 같은 작은 제목.

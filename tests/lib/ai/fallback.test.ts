@@ -14,7 +14,6 @@ function inputFor(original: string): TranslateInput {
     recipientProfile: DEMO_SCRIPT.B.profile,
     relationship: DEMO_SCRIPT.relationship,
     hierarchy: null,
-    keepPhrases: [],
     previousTranslation: null,
     clarification: null,
   };
@@ -71,7 +70,6 @@ describe('withDemoFallback', () => {
     const retry = await client.translate({
       ...inputFor(DEMO_SCRIPT.B.stance),
       previousTranslation: '이전 번역',
-      keepPhrases: ['오기 싫어'],
     });
     expect(retry).toEqual({ safety: 'ok', translation: DEMO_RESPONSES.translations[keyB] });
     const supplement = await client.translate({

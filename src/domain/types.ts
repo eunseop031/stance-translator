@@ -5,7 +5,7 @@ export type Hierarchy = 'A_senior' | 'B_senior' | 'equal';
 export interface Profile { hurtBy: string; hearWell: string }
 export interface Change { original: string; replacement: string | null; reason: string; profileBasis: string | null }
 export interface Translation { text: string; changes: Change[] }
-export interface Draft { original: string; translation: Translation; keepPhrases: string[]; approved: boolean }
+export interface Draft { original: string; translation: Translation; approved: boolean }
 export type ClarificationStatus = 'awaiting_sender' | 'reviewing' | 'delivered' | 'declined';
 export interface Clarification { phrase: string; question: string; status: ClarificationStatus; supplement: Draft | null }
 export interface Participant {

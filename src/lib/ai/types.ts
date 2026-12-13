@@ -5,7 +5,6 @@ export interface TranslateInput {
   recipientProfile: Profile;
   relationship: Relationship;
   hierarchy: 'sender_senior' | 'recipient_senior' | 'equal' | null;
-  keepPhrases: string[];
   previousTranslation: string | null; // 다시 번역할 때
   clarification: { phrase: string; question: string } | null; // 보충 설명일 때
 }

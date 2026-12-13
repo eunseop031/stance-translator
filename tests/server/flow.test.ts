@@ -32,7 +32,6 @@ test('full exchange: create → join → profiles → stances → approve → cl
     recipientProfile: { hurtBy: '비꼬는 말', hearWell: '구체적으로 말해 주기' },
     relationship: { kind: 'friend', customLabel: null },
     hierarchy: null,
-    keepPhrases: [],
     previousTranslation: null,
     clarification: null,
   });
@@ -66,7 +65,6 @@ test('full exchange: create → join → profiles → stances → approve → cl
     recipientProfile: { hurtBy: '무시하는 말', hearWell: '천천히 말해 주기' },
     clarification: { phrase: '번역문', question: '무슨 뜻이에요?' },
     previousTranslation: null,
-    keepPhrases: [],
   });
 
   await svc.act(roomId, tB, { type: 'approve' });

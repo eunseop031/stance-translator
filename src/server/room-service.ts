@@ -70,35 +70,26 @@ const PLACEHOLDER_RESULT: TranslateResult = { safety: 'ok', translation: { text:
 type RecordResult = typeof recordStanceResult;
 type TranslateAction = Extract<Action, { type: 'submitStance' | 'submitSupplement' | 'retranslate' }>;
 
-/** AI 번역을 거쳐 기록할 작업: 어느 전이로, 어떤 원문·지킬 구절로. */
+/** AI 번역을 거쳐 기록할 작업: 어느 전이로, 어떤 원문으로. */
 interface TranslationJob {
   record: RecordResult;
   original: string;
-  keepPhrases: string[];
   previousTranslation: string | null;
 }
 
 function planTranslation(room: Room, side: Side, action: TranslateAction): TranslationJob {
   switch (action.type) {
     case 'submitStance':
-      return { record: recordStanceResult, original: action.text, keepPhrases: [], previousTranslation: null };
+      return { record: recordStanceResult, original: action.text, previousTranslation: null };
     case 'submitSupplement':
-      return { record: recordSupplementResult, original: action.text, keepPhrases: [], previousTranslation: null };
+      return { record: recordSupplementResult, original: action.text, previousTranslation: null };
     case 'retranslate': {
       const draft = currentDraftOf(room, side);
       if (!draft) throw new DomainError('invalid_state', '다시 번역할 초안이 없어요');
-      const phrase = action.keepPhrase;
-      if (phrase !== undefined && !draft.original.includes(phrase)) {
-        throw new DomainError('invalid_input', '원문에 있는 구절을 골라 주세요');
-      }
-      const keepPhrases = phrase === undefined || draft.keepPhrases.includes(phrase)
-        ? [...draft.keepPhrases]
-        : [...draft.keepPhrases, phrase];
       return {
         // writing이면 입장, delivered면 검토 중인 보충 설명
         record: room.phase === 'writing' ? recordStanceResult : recordSupplementResult,
         original: draft.original,
-        keepPhrases,
         previousTranslation: draft.translation.text,
       };
     }
@@ -159,7 +150,7 @@ export function createRoomService(deps: Deps) {
   async function translateAndRecord(roomId: string, room: Room, side: Side, action: TranslateAction): Promise<Room> {
     const job = planTranslation(room, side, action);
     // 사전 검증: 단계가 맞지 않으면 AI를 부르기 전에 DomainError로 끝난다
-    job.record(room, side, job.original, job.keepPhrases, PLACEHOLDER_RESULT);
+    job.record(room, side, job.original, PLACEHOLDER_RESULT);
 
     const recipient = requireParticipant(room, otherSide(side));
     if (!recipient.profile) throw new DomainError('invalid_state', '상대 프로필이 없어요');
@@ -169,14 +160,13 @@ export function createRoomService(deps: Deps) {
       recipientProfile: recipient.profile,
       relationship: room.relationship,
       hierarchy: toPromptHierarchy(room.hierarchy, side),
-      keepPhrases: job.keepPhrases,
       previousTranslation: job.previousTranslation,
       clarification: job.record === recordSupplementResult && c ? { phrase: c.phrase, question: c.question } : null,
     };
     const result = await ai.translate(input);
 
     const { after } = await mutate(roomId, (latest) =>
-      job.record(latest, side, job.original, job.keepPhrases, result),
+      job.record(latest, side, job.original, result),
     );
     return after;
   }

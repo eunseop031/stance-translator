@@ -13,7 +13,6 @@ const base: TranslateInput = {
   recipientProfile: { hurtBy: '성격을 지적받으면 마음이 닫혀요', hearWell: '상황을 차분하게 설명해 주면 잘 들려요' },
   relationship: { kind: 'family', customLabel: null },
   hierarchy: 'sender_senior',
-  keepPhrases: [],
   previousTranslation: null,
   clarification: null,
 };
@@ -48,14 +47,12 @@ describe('buildTranslatePrompt', () => {
     expect(buildTranslatePrompt({ ...base, hierarchy: 'recipient_senior' })).toContain('받는 사람이 윗사람');
     expect(buildTranslatePrompt({ ...base, hierarchy: 'equal' })).toContain('동등');
   });
-  test('includes keep phrases, previous translation and clarification when given', () => {
+  test('includes previous translation and clarification when given', () => {
     const p = buildTranslatePrompt({
       ...base,
-      keepPhrases: ['이기적'],
       previousTranslation: '이전 번역문입니다',
       clarification: { phrase: '쌓여 있으면', question: '무슨 뜻이야?' },
     });
-    expect(p).toContain('이기적');
     expect(p).toContain('이전 번역문입니다');
     expect(p).toContain('쌓여 있으면');
     expect(p).toContain('무슨 뜻이야?');
@@ -72,7 +69,6 @@ describe('prompt delimiters', () => {
   test('user-written text is wrapped in delimiters', () => {
     const p = buildTranslatePrompt({
       ...base,
-      keepPhrases: ['이기적'],
       previousTranslation: '이전 번역문입니다',
       clarification: { phrase: '쌓여 있으면', question: '무슨 뜻이야?' },
     });
@@ -96,11 +92,14 @@ describe('system prompts', () => {
       '요구를 빼거나 새로 만들어 넣지 않는다',
       '누가 옳은지 판단하지 않는다. 사과를 지어내지 않는다',
       '관계와 위계에 맞는 존댓말 수준을 쓴다',
-      '의미의 강도를 유지한다',
       '욕설, 인격 모욕, 비꼼 같은 날 선 표현',
       '위협, 폭력 묘사, 자해 신호, 통제·협박',
     ])
       expect(TRANSLATE_SYSTEM).toContain(p);
+  });
+  test('no "keep my meaning" rule remains', () => {
+    expect(TRANSLATE_SYSTEM).not.toContain('내 뜻을 살려줘');
+    expect(buildTranslatePrompt(base)).not.toContain('내 뜻을 살려줘');
   });
   test('TRANSLATE_SYSTEM requires exact original substrings and recipient-only output', () => {
     expect(TRANSLATE_SYSTEM).toContain('원문 그대로');

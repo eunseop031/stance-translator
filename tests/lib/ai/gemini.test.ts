@@ -8,7 +8,6 @@ const input: TranslateInput = {
   recipientProfile: { hurtBy: 'a', hearWell: 'b' },
   relationship: { kind: 'friend', customLabel: null },
   hierarchy: null,
-  keepPhrases: [],
   previousTranslation: null,
   clarification: null,
 };

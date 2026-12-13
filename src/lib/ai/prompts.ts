@@ -10,7 +10,6 @@ export const TRANSLATE_SYSTEM = `당신은 다툰 두 사람 사이의 "입장 �
 - 보내는 사람의 요구와 감정의 내용은 지키고, 표현만 바꾼다. 요구를 빼거나 새로 만들어 넣지 않는다.
 - 누가 옳은지 판단하지 않는다. 사과를 지어내지 않는다.
 - 관계와 위계에 맞는 존댓말 수준을 쓴다.
-- "내 뜻을 살려줘"로 지정한 구절은 의미의 강도를 유지한다.
 - 순화해서 번역하는 것: 욕설, 인격 모욕, 비꼼 같은 날 선 표현. 말버릇 거울에서 "이 부분을 바꿨어요"로 짚어준다.
 - 번역을 거부하는 것(blocked): 위협, 폭력 묘사, 자해 신호, 통제·협박. 이런 글은 부드럽게 바꾸면 해로운 상황을 가리게 된다.
 
@@ -89,10 +88,6 @@ export function buildTranslatePrompt(input: TranslateInput): string {
       '질문',
       wrap('질문', input.clarification.question),
     );
-  }
-  if (input.keepPhrases.length > 0) {
-    lines.push('', '다음 구절은 보내는 사람이 "내 뜻을 살려줘"로 지정했다. 의미의 강도를 유지한다.');
-    for (const p of input.keepPhrases) lines.push(wrap('구절', p));
   }
   if (input.previousTranslation !== null) {
     lines.push('', '직전 번역본 (다시 번역 요청이다. 이와 다른 표현으로 번역한다)', wrap('직전 번역', input.previousTranslation));

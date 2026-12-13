@@ -3,12 +3,12 @@ import { useState } from 'react';
 import type { Change, Draft } from '@/domain/types';
 import { COPY } from '@/lib/copy';
 import { segmentByPhrases } from '@/lib/highlight';
-import { alertText, btn, btnSub, btnText, errorMessage, eyebrow, letterCard, letterText, markText, panel } from './ui';
+import { alertText, btn, btnSub, errorMessage, eyebrow, letterCard, letterText, markText, panel } from './ui';
 
 interface Props {
   draft: Draft;
   onApprove: () => void | Promise<void>;
-  onRetranslate: (keepPhrase?: string) => void | Promise<void>;
+  onRetranslate: () => void | Promise<void>;
   busy: boolean;
 }
 
@@ -23,11 +23,6 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<null | 'approve' | 'retranslate'>(null);
   const disabled = busy || pending !== null;
-  // 서버가 거절할 구절(원문에 없거나 길이 범위 밖)에는 버튼을 보이지 않는다
-  const canKeep = (phrase: string) => {
-    const len = phrase.trim().length;
-    return draft.original.includes(phrase) && len >= 1 && len <= 100;
-  };
   const { changes } = draft.translation;
 
   async function run(kind: 'approve' | 'retranslate', fn: () => void | Promise<void>) {
@@ -73,18 +68,6 @@ export function MirrorReview({ draft, onApprove, onRetranslate, busy }: Props) {
               <li key={`${i}:${c.original}`} className="flex flex-col gap-1 py-4 text-[15px] leading-relaxed">
                 <p className="text-ink">{changeLine(c)}</p>
                 {c.profileBasis && <p className="text-[13px] text-muted">{COPY.profileBasis(c.profileBasis)}</p>}
-                {draft.keepPhrases.includes(c.original) ? (
-                  <p className="mt-1 text-[13px] font-medium text-primary">내 뜻을 살렸어요</p>
-                ) : canKeep(c.original) ? (
-                  <button
-                    type="button"
-                    className={btnText}
-                    disabled={disabled}
-                    onClick={() => void run('retranslate', () => onRetranslate(c.original))}
-                  >
-                    {COPY.keepMyMeaning(c.original)}
-                  </button>
-                ) : null}
               </li>
             ))}
           </ul>

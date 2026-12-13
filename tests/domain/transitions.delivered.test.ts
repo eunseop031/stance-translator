@@ -58,10 +58,10 @@ describe('requestClarification', () => {
 
 describe('recordSupplementResult', () => {
   test('supplement ok → reviewing, approve → delivered', () => {
-    const r = recordSupplementResult(clarifyingRoom(), 'A', 'A의 보충', ['x'], ok);
+    const r = recordSupplementResult(clarifyingRoom(), 'A', 'A의 보충', ok);
     const c = r.participants.B!.clarification!;
     expect(c.status).toBe('reviewing');
-    expect(c.supplement).toMatchObject({ original: 'A의 보충', keepPhrases: ['x'], approved: false });
+    expect(c.supplement).toMatchObject({ original: 'A의 보충', approved: false });
     expect(currentDraftOf(r, 'A')).toBe(c.supplement);
     expect(currentDraftOf(r, 'B')).toBeNull();
     const done = approveDraft(r, 'A');
@@ -70,7 +70,7 @@ describe('recordSupplementResult', () => {
     expect(currentDraftOf(done, 'A')).toBeNull();
   });
   test('can re-translate while reviewing', () => {
-    const r = recordSupplementResult(clarifyingRoom('reviewing'), 'A', '새 보충', [], ok);
+    const r = recordSupplementResult(clarifyingRoom('reviewing'), 'A', '새 보충', ok);
     expect(r.participants.B!.clarification!.supplement!.original).toBe('새 보충');
   });
   test('approve without reviewing supplement is invalid_state', () => {
@@ -78,31 +78,31 @@ describe('recordSupplementResult', () => {
     expect(code(() => approveDraft(deliveredRoom(), 'A'))).toBe('invalid_state');
   });
   test('rejects when no pending clarification or delivered status', () => {
-    expect(code(() => recordSupplementResult(deliveredRoom(), 'A', 'x', [], ok))).toBe('invalid_state');
-    const done = approveDraft(recordSupplementResult(clarifyingRoom(), 'A', 'x', [], ok), 'A');
-    expect(code(() => recordSupplementResult(done, 'A', 'x', [], ok))).toBe('invalid_state');
+    expect(code(() => recordSupplementResult(deliveredRoom(), 'A', 'x', ok))).toBe('invalid_state');
+    const done = approveDraft(recordSupplementResult(clarifyingRoom(), 'A', 'x', ok), 'A');
+    expect(code(() => recordSupplementResult(done, 'A', 'x', ok))).toBe('invalid_state');
   });
   test('rejects outside delivered phase', () => {
     const closed = { ...clarifyingRoom(), phase: 'closed' as const };
-    expect(code(() => recordSupplementResult(closed, 'A', 'x', [], ok))).toBe('invalid_state');
+    expect(code(() => recordSupplementResult(closed, 'A', 'x', ok))).toBe('invalid_state');
   });
   test('blocked supplement flags sender, keeps awaiting_sender', () => {
-    const r = recordSupplementResult(clarifyingRoom(), 'A', 'x', [], blocked);
+    const r = recordSupplementResult(clarifyingRoom(), 'A', 'x', blocked);
     expect(r.participants.A.blocked).toBe(true);
     expect(r.participants.A.blockedCount).toBe(1);
     expect(r.participants.B!.clarification!.status).toBe('awaiting_sender');
     expect(r.phase).toBe('delivered');
   });
   test('later ok supplement clears blocked', () => {
-    const r = recordSupplementResult(clarifyingRoom(), 'A', 'x', [], blocked);
-    const r2 = recordSupplementResult(r, 'A', 'y', [], ok);
+    const r = recordSupplementResult(clarifyingRoom(), 'A', 'x', blocked);
+    const r2 = recordSupplementResult(r, 'A', 'y', ok);
     expect(r2.participants.A.blocked).toBe(false);
     expect(r2.participants.A.blockedCount).toBe(1);
   });
   test('blocked supplement counts toward sender total and can close room', () => {
     const room = clarifyingRoom();
     room.participants.A.blockedCount = 2;
-    const r = recordSupplementResult(room, 'A', 'x', [], blocked);
+    const r = recordSupplementResult(room, 'A', 'x', blocked);
     expect(r.participants.A.blockedCount).toBe(3);
     expect(r.phase).toBe('closed');
   });

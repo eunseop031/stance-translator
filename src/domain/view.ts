@@ -32,7 +32,6 @@ function copyDraft(d: Draft): Draft {
         profileBasis: c.profileBasis,
       })),
     },
-    keepPhrases: [...d.keepPhrases],
     approved: d.approved,
   };
 }

@@ -9,7 +9,6 @@ const secretDraft = (original: string, approved: boolean): Draft => ({
     text: `번역문(${original.length})`,
     changes: [{ original: `${original}-거친표현`, replacement: '순화', reason: `${original}-이유`, profileBasis: `${original}-근거` }],
   },
-  keepPhrases: [`${original}-지킬말`],
   approved,
 });
 
@@ -32,7 +31,6 @@ function draftsWrittenBy(room: Room, side: Side): Draft[] {
 /** 공개 후에도 절대 보이면 안 되는 값. */
 const hiddenDetailsOf = (room: Room, side: Side) =>
   draftsWrittenBy(room, side).flatMap((d) => [
-    ...d.keepPhrases,
     ...d.translation.changes.flatMap((c) => [c.original, c.reason, ...(c.profileBasis ? [c.profileBasis] : [])]),
   ]);
 
@@ -57,7 +55,7 @@ const revealedRoom = () => {
 };
 
 describe('viewFor', () => {
-  test('partner original, changes and keepPhrases never leak before reveal (both directions)', () => {
+  test('partner original, changes never leak before reveal (both directions)', () => {
     for (const room of [reviewingRoom(), delivered(), clarifying(), supplementReview(), supplementDelivered()]) {
       for (const me of ['A', 'B'] as const) {
         const partner = me === 'A' ? 'B' : 'A';
@@ -69,7 +67,7 @@ describe('viewFor', () => {
     }
   });
 
-  test('after reveal only originals appear, never changes/keepPhrases/reasons/profileBasis', () => {
+  test('after reveal only originals appear, never changes/reasons/profileBasis', () => {
     const room = revealedRoom();
     for (const me of ['A', 'B'] as const) {
       const partner = me === 'A' ? 'B' : 'A';
@@ -189,9 +187,7 @@ describe('viewFor', () => {
   test('returned drafts are copies', () => {
     const room = reviewingRoom();
     const v = viewFor(room, 'A');
-    v.myDraft!.keepPhrases.push('x');
     v.myDraft!.translation.changes.pop();
-    expect(room.participants.A.stance!.keepPhrases).toHaveLength(1);
     expect(room.participants.A.stance!.translation.changes).toHaveLength(1);
   });
 });

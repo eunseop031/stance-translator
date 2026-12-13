@@ -10,7 +10,6 @@ export const COPY = {
   viewOriginal: '원문 보기',
   approve: '승인',
   retranslate: '다시 번역',
-  keepMyMeaning: (phrase: string) => `"${phrase}" 부분은 내 뜻을 살려줘`,
   talkMoreNotice: '보낸 사람에게 이 구절과 질문이 표시돼요',
   supplementDeclined: '상대가 원래 표현을 유지했어요',
   commonGround: '둘 다 원하는 것',

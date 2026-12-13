@@ -99,7 +99,6 @@ export function recordStanceResult(
   room: Room,
   side: Side,
   original: string,
-  keepPhrases: string[],
   result: TranslateResult,
 ): Room {
   if (room.phase !== 'writing') throw new DomainError('invalid_state');
@@ -109,7 +108,6 @@ export function recordStanceResult(
     const stance: Draft = {
       original,
       translation: result.translation,
-      keepPhrases: [...keepPhrases],
       approved: false,
     };
     return withParticipant(room, side, { ...me, stance, blocked: false });
@@ -189,7 +187,6 @@ export function recordSupplementResult(
   room: Room,
   senderSide: Side,
   original: string,
-  keepPhrases: string[],
   result: TranslateResult,
 ): Room {
   requireDelivered(room);
@@ -204,7 +201,6 @@ export function recordSupplementResult(
     const supplement: Draft = {
       original,
       translation: result.translation,
-      keepPhrases: [...keepPhrases],
       approved: false,
     };
     const withSupplement = withParticipant(room, receiverSide, {

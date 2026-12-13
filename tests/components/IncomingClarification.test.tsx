@@ -13,7 +13,6 @@ afterEach(() => {
 const draft = {
   original: DEMO_SCRIPT.A.supplement,
   translation: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.A.supplement)],
-  keepPhrases: [],
   approved: false,
 };
 const base: RoomView = {
@@ -51,8 +50,8 @@ test('reviewing renders MirrorReview; approve and retranslate call act', async (
   const act = vi.fn().mockResolvedValue(undefined);
   render(<Delivered view={view({ incoming: inc({ status: 'reviewing', draft }) })} act={act} />);
   expect(screen.getByText('상대에게 갈 번역')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '"했잖아" 부분은 내 뜻을 살려줘' }));
-  await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'retranslate', keepPhrase: '했잖아' }));
+  fireEvent.click(screen.getByRole('button', { name: '다시 번역' }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'retranslate' }));
   fireEvent.click(await screen.findByRole('button', { name: '승인' }));
   await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'approve' }));
 });

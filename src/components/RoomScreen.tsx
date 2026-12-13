@@ -151,7 +151,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
             draft={view.myDraft}
             busy={busy}
             onApprove={() => guarded({ type: 'approve' })}
-            onRetranslate={(keepPhrase) => guarded({ type: 'retranslate', keepPhrase })}
+            onRetranslate={() => guarded({ type: 'retranslate' })}
           />
         </>
       );

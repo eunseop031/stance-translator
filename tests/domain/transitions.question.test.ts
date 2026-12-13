@@ -24,6 +24,12 @@ test('phrase must be in the partner translation', () => {
   expect(() => recordQuestionResult(deliveredRoom(), 'B', '없는 문장', 'q', OKQ)).toThrow(expect.objectContaining({ code: 'invalid_input' }));
   expect(() => recordQuestionResult(deliveredRoom(), 'B', '번역:A의 글', ' ', OKQ)).toThrow(expect.objectContaining({ code: 'invalid_input' }));
 });
+test('phrase from the asker own stance translation is rejected', () => {
+  // 번역:B의 글은 B 자신의 번역이지 A의 번역이 아니다
+  expect(() => recordQuestionResult(deliveredRoom(), 'B', '번역:B의 글', 'q', OKQ)).toThrow(
+    expect.objectContaining({ code: 'invalid_input' }),
+  );
+});
 test('send and discard require drafting; draft twice is rejected', () => {
   const d = recordQuestionResult(deliveredRoom(), 'B', '번역:A의 글', 'q', OKQ);
   expect(() => recordQuestionResult(d, 'B', '번역:A의 글', 'q', OKQ)).toThrow(invalidState);

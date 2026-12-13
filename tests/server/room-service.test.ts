@@ -354,6 +354,7 @@ describe('상대 프로필을 기다리지 않고 쓰기', () => {
     await svc.act(roomId, tB, { type: 'submitProfile', hurtBy: 'B상처', hearWell: 'B잘들림' });
     expect((await svc.view(roomId, tA)).stage).toBe('waiting_translation');
     await flush();
+    expect(ai.calls.translate).toHaveLength(1);
     expect(ai.calls.translate[0]).toMatchObject({
       original: 'A 원문',
       recipientProfile: { hurtBy: 'B상처', hearWell: 'B잘들림' },
@@ -411,5 +412,42 @@ describe('상대 프로필을 기다리지 않고 쓰기', () => {
     await svc.act(roomId, tB, { type: 'skipProfile' });
     await flush();
     expect(await svc.view(roomId, tA)).toMatchObject({ stage: 'blocked', rewritesLeft: 2 });
+  });
+
+  test('deferred translation sends null profile when partner skipped', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    expect(ai.calls.translate[0].recipientProfile).toBeNull();
+  });
+
+  test('save failure after deferred translation marks pending failed', async () => {
+    const { svc, store, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    vi.spyOn(store, 'update')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false);
+    await flush();
+    expect((await svc.view(roomId, tA)).pending).toEqual({ original: 'A 원문', failed: true });
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  test('second stance while deferred translation is pending is rejected', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await expectServiceError(svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' }), 'invalid_state', 409);
+    expect(ai.calls.translate).toHaveLength(0);
+    await flush();
+    expect(ai.calls.translate).toHaveLength(1);
   });
 });

@@ -162,6 +162,10 @@ export function createRoomService(deps: Deps) {
     job.record(room, side, job.original, PLACEHOLDER_RESULT);
 
     const recipient = requireParticipant(room, otherSide(side));
+    const mine = requireParticipant(room, side);
+    if (action.type === 'submitStance' && mine.pendingOriginal && !mine.pendingFailed && profileDecided(recipient)) {
+      throw new DomainError('invalid_state', '이미 번역 중이에요');
+    }
     if (!profileDecided(recipient)) {
       if (action.type !== 'submitStance') throw new DomainError('invalid_state', '상대 프로필이 없어요');
       // 상대 프로필을 기다리는 원문으로 저장하고, 상대가 정해지면 응답 뒤에 번역한다
@@ -210,15 +214,21 @@ export function createRoomService(deps: Deps) {
     const me = room.participants[side];
     const original = me?.pendingOriginal;
     if (!me || !original || me.pendingFailed || !profileDecided(room.participants[otherSide(side)])) return;
-    let result: TranslateResult;
+    const markFailed = () => mutate(roomId, (latest) => markPendingFailed(latest, side, original));
     try {
-      result = await ai.translate(buildInput(room, side, original));
+      const result = await ai.translate(buildInput(room, side, original));
+      await mutate(roomId, (latest) => recordPendingResult(latest, side, original, result));
     } catch (e) {
-      if (!(e instanceof AiUnavailableError)) throw e;
-      await mutate(roomId, (latest) => markPendingFailed(latest, side, original));
-      return;
+      if (e instanceof AiUnavailableError) {
+        await markFailed();
+        return;
+      }
+      if (!(e instanceof DomainError)) {
+        // 다시 시도할 수 있게 실패로 표시해 두고(실패하면 그대로 둔다), 원래 오류는 later가 기록한다
+        await markFailed().catch(() => {});
+      }
+      throw e;
     }
-    await mutate(roomId, (latest) => recordPendingResult(latest, side, original, result));
   }
 
   async function decideProfile(roomId: string, fn: (r: Room) => Room): Promise<Room> {

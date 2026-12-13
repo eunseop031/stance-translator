@@ -74,19 +74,16 @@ test('demo: supplement text offered only for A', () => {
   expect(screen.queryByRole('button', { name: '예시 채우기' })).toBeNull();
 });
 
-test('demo: B example fill submits the demo phrase and question', async () => {
+test('demo: B example fill drafts the demo phrase and question', async () => {
   window.history.pushState({}, '', '/?demo=1');
   const act = vi.fn().mockResolvedValue(undefined);
   const received = { text: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.A.stance)].text };
   render(<Delivered view={view({ me: 'B', incoming: null, received })} act={act} />);
   fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
   fireEvent.click(screen.getByRole('button', { name: '예시 채우기' }));
-  fireEvent.click(screen.getByRole('button', { name: '더 얘기해 봐요' }));
-  fireEvent.click(screen.getByRole('button', { name: '확인' }));
+  fireEvent.click(screen.getByRole('button', { name: '번역해 보기' }));
   const { phrase, question } = DEMO_SCRIPT.B.clarification;
-  await waitFor(() =>
-    expect(act).toHaveBeenCalledWith({ type: 'requestClarification', phrase, question }),
-  );
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ type: 'draftClarification', phrase, question }));
 });
 
 test('demo example fill hidden for A', () => {

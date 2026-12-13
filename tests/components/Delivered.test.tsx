@@ -51,3 +51,9 @@ test('no reveal-original button is offered', () => {
   render(<Delivered view={base} act={act} />);
   expect(screen.queryByRole('button', { name: '원문 보기' })).toBeNull();
 });
+
+test('drafting request shows confirm, not the asked panel', () => {
+  render(<Delivered view={view({ myRequest: { phrase: '구절', question: '번역된 질문', status: 'drafting', supplementText: null } })} act={act} />);
+  expect(screen.getByRole('button', { name: '보내기' })).toBeTruthy();
+  expect(screen.queryByText('내가 물어본 것')).toBeNull();
+});

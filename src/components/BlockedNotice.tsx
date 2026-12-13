@@ -8,14 +8,14 @@ export function BlockedNotice({
   rewritesLeft,
   onRewrite,
 }: {
-  kind?: 'stance' | 'supplement';
+  kind?: 'stance' | 'supplement' | 'question';
   rewritesLeft: number;
-  onRewrite: (text: string) => Promise<void>;
+  onRewrite?: (text: string) => Promise<void>;
 }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <h2 className={screenTitle}>이 글은 전달하지 않았어요</h2>
+        <h2 className={screenTitle}>{kind === 'question' ? '이 질문은 전달하지 않았어요' : '이 글은 전달하지 않았어요'}</h2>
         <p className="text-[15px] leading-relaxed text-muted">힘든 마음이 크다면 아래에서 도움을 받을 수 있어요.</p>
       </div>
       <ul className="flex flex-col divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
@@ -33,7 +33,7 @@ export function BlockedNotice({
           </li>
         ))}
       </ul>
-      {rewritesLeft > 0 && (
+      {onRewrite && rewritesLeft > 0 && (
         <TextForm label={kind === 'supplement' ? '설명을 다시 적어 주세요' : '입장을 다시 적어 주세요'} maxLength={1000} onSubmit={onRewrite} />
       )}
     </div>

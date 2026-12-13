@@ -28,7 +28,7 @@
 | primary-active | `#8f4a33` | `#e09a80` | 주 버튼 눌림 |
 | on-primary | `#ffffff` | `#141413` | 주 버튼 글자 |
 | accent | `#cc785c` | `#cc785c` | 장식용 코랄(점, 진행 표시 현재 단계). 글자에는 쓰지 않는다 |
-| mark | `rgb(232 165 90 / 0.35)` | `rgb(232 165 90 / 0.28)` | 거울에서 바뀐 구절, 고른 구절 |
+| mark | `rgb(232 165 90 / 0.35)` | `rgb(232 165 90 / 0.28)` | 거울에서 바뀐 구절, 고른 문장 |
 | error | `#b83c3c` | `#e07a7a` | 오류 문구 |
 
 원본과 다른 점:
@@ -75,7 +75,7 @@
 - **입력칸 `field`**: canvas 바탕, 1px hairline, 8px 모서리, 안쪽 14px. 포커스 때 테두리가 primary가 되고 3px 바깥 링(primary 15%)이 생긴다.
 - **섹션 이름 `eyebrow`**: caption, muted. "상대가 전하는 말", "바뀐 부분" 같은 작은 제목.
 - **편지 카드 `letterCard` + `letterText`**: surface-card 바탕, 12px 모서리, 안쪽 20px. 안의 글은 letter 글꼴. 상대에게 건너가는(건너온) 말에만 쓴다.
-- **테두리 판 `panel`**: canvas 바탕, 1px hairline, 12px 모서리. 내가 쓴 원문, 상대의 질문처럼 편지가 아닌 묶음.
+- **테두리 판 `panel`**: canvas 바탕, 1px hairline, 12px 모서리. 내가 쓴 원문, 상대가 보낸(번역된) 질문처럼 편지가 아닌 묶음.
 - **오류 `alertText`**: error 색 caption. `role="alert"`를 유지한다.
 - **선택 칩**: 라디오를 숨기지 않고 시각적으로만 감춘 채(`sr-only`) 라벨을 칩으로 그린다. 선택되면 ink 바탕에 canvas 글자. 키보드 포커스 링을 보인다.
 - **기다림 `WaitingState`**: 가운데 정렬, 천천히 깜빡이는 코랄 점과 title 글꼴 문구. `prefers-reduced-motion`이면 깜빡이지 않는다.

@@ -9,6 +9,7 @@ const emptyParticipant = (token: string) => ({
   clarification: null,
   pendingOriginal: null,
   pendingFailed: false,
+  questionBlocked: false,
 });
 
 const profile = { hurtBy: 'x', hearWell: 'y' };
@@ -70,6 +71,7 @@ export function clarifyingRoom(status: 'awaiting_sender' | 'reviewing' = 'awaiti
   room.participants.B!.clarification = {
     phrase: 'A의',
     question: '무슨 뜻이에요?',
+    translatedQuestion: '번역된 질문',
     status,
     supplement:
       status === 'reviewing'

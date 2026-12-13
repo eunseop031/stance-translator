@@ -15,6 +15,7 @@ export interface RoomView {
   received: { text: string } | null;
   sharedWant: string | null;
   myRequest: { phrase: string; question: string; status: ClarificationStatus; supplementText: string | null } | null;
+  questionBlocked: boolean;
   incoming: { phrase: string; question: string; status: ClarificationStatus; myBlocked: boolean; draft: Draft | null } | null;
 }
 
@@ -82,6 +83,7 @@ export function viewFor(room: Room, me: Side): RoomView {
       received: null,
       sharedWant: null,
       myRequest: null,
+      questionBlocked: false,
       incoming: null,
     };
   }
@@ -90,7 +92,7 @@ export function viewFor(room: Room, me: Side): RoomView {
   const showDraft = room.phase === 'writing' || shown;
 
   const myClar = shown ? mine.clarification : null;
-  const partnerClar = shown && partner ? partner.clarification : null;
+  const partnerClar = shown && partner && partner.clarification?.status !== 'drafting' ? partner.clarification : null;
   const partnerSupp = myClar?.status === 'delivered' ? myClar.supplement : null;
 
   return {
@@ -108,15 +110,16 @@ export function viewFor(room: Room, me: Side): RoomView {
     myRequest: myClar
       ? {
           phrase: myClar.phrase,
-          question: myClar.question,
+          question: myClar.translatedQuestion,
           status: myClar.status,
           supplementText: partnerSupp ? partnerSupp.translation.text : null,
         }
       : null,
+    questionBlocked: shown ? mine.questionBlocked : false,
     incoming: partnerClar
       ? {
           phrase: partnerClar.phrase,
-          question: partnerClar.question,
+          question: partnerClar.translatedQuestion,
           status: partnerClar.status,
           myBlocked: mine.blocked,
           draft: partnerClar.supplement ? copyDraft(partnerClar.supplement) : null,

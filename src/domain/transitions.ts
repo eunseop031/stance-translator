@@ -20,6 +20,7 @@ const newParticipant = (token: string): Participant => ({
   clarification: null,
   pendingOriginal: null,
   pendingFailed: false,
+  questionBlocked: false,
 });
 
 /** 참가자가 있고 프로필을 냈거나 건너뛰었는가. */
@@ -103,9 +104,9 @@ export function skipProfile(room: Room, side: Side): Room {
 const MAX_BLOCKS = 3;
 
 /** 거부 처리 공통: 보낸 사람에게 거부 표시와 누적 횟수를 반영하고, 한도에 닿으면 방을 닫는다. */
-function applyBlocked(room: Room, side: Side, me: Participant): Room {
+function applyBlocked(room: Room, side: Side, me: Participant, flag: 'blocked' | 'questionBlocked'): Room {
   const blockedCount = me.blockedCount + 1;
-  const next = withParticipant(room, side, { ...me, blocked: true, blockedCount });
+  const next = withParticipant(room, side, { ...me, [flag]: true, blockedCount });
   return blockedCount >= MAX_BLOCKS ? { ...next, phase: 'closed' } : next;
 }
 
@@ -171,7 +172,7 @@ export function recordStanceResult(
       pendingFailed: false,
     });
   }
-  return applyBlocked(room, side, { ...me, stance: null, pendingOriginal: null, pendingFailed: false });
+  return applyBlocked(room, side, { ...me, stance: null, pendingOriginal: null, pendingFailed: false }, 'blocked');
 }
 
 export function approveDraft(room: Room, side: Side): Room {
@@ -212,12 +213,13 @@ function requireDelivered(room: Room): void {
   if (room.phase !== 'delivered') throw new DomainError('invalid_state');
 }
 
-/** side = 번역을 받는 사람. */
-export function requestClarification(
+/** side = 질문하는 사람(번역을 받은 사람). 질문 번역 결과를 초안으로 저장한다. */
+export function recordQuestionResult(
   room: Room,
   side: Side,
   phrase: string,
   question: string,
+  result: TranslateResult,
 ): Room {
   requireDelivered(room);
   const me = requireParticipant(room, side);
@@ -227,13 +229,35 @@ export function requestClarification(
     throw new DomainError('invalid_input', '상대의 번역문에 있는 구절을 골라 주세요');
   }
   if (!question.trim()) throw new DomainError('invalid_input', '질문을 적어 주세요');
+  if (result.safety === 'blocked') return applyBlocked(room, side, me, 'questionBlocked');
   const clarification: Clarification = {
     phrase,
     question,
-    status: 'awaiting_sender',
+    translatedQuestion: result.translation.text,
+    status: 'drafting',
     supplement: null,
   };
-  return withParticipant(room, side, { ...me, clarification });
+  return withParticipant(room, side, { ...me, clarification, questionBlocked: false });
+}
+
+function requireDrafting(room: Room, side: Side): { me: Participant; clarification: Clarification } {
+  requireDelivered(room);
+  const me = requireParticipant(room, side);
+  const c = me.clarification;
+  if (!c || c.status !== 'drafting') throw new DomainError('invalid_state', '보낼 질문 초안이 없어요');
+  return { me, clarification: c };
+}
+
+/** 확인한 번역 질문을 상대에게 보낸다. */
+export function sendClarification(room: Room, side: Side): Room {
+  const { me, clarification } = requireDrafting(room, side);
+  return withParticipant(room, side, { ...me, clarification: { ...clarification, status: 'awaiting_sender' } });
+}
+
+/** 보내기 전 초안을 버려 다시 쓸 수 있게 한다. */
+export function discardClarification(room: Room, side: Side): Room {
+  const { me } = requireDrafting(room, side);
+  return withParticipant(room, side, { ...me, clarification: null });
 }
 
 export function recordSupplementResult(
@@ -262,7 +286,7 @@ export function recordSupplementResult(
     });
     return withParticipant(withSupplement, senderSide, { ...sender, blocked: false });
   }
-  return applyBlocked(room, senderSide, sender);
+  return applyBlocked(room, senderSide, sender, 'blocked');
 }
 
 export function declineClarification(room: Room, senderSide: Side): Room {

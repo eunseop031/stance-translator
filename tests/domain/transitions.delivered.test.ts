@@ -6,11 +6,10 @@ import {
   declineClarification,
   isExpired,
   recordSupplementResult,
-  requestClarification,
   setSharedWant,
 } from '@/domain/transitions';
 import type { TranslateResult } from '@/domain/types';
-import { clarifyingRoom, deliveredRoom, roomInPhase } from './fixtures';
+import { clarifyingRoom, deliveredRoom } from './fixtures';
 
 const ok: TranslateResult = { safety: 'ok', translation: { text: '번역:보충', changes: [] } };
 const blocked: TranslateResult = { safety: 'blocked', category: 'threat' };
@@ -22,31 +21,6 @@ const code = (fn: () => unknown) => {
   }
   return undefined;
 };
-
-describe('requestClarification', () => {
-  test('phrase must come from partner translation', () => {
-    expect(code(() => requestClarification(deliveredRoom(), 'B', '없는 구절', '왜요?'))).toBe('invalid_input');
-    expect(code(() => requestClarification(deliveredRoom(), 'B', '번역:B의', '왜요?'))).toBe('invalid_input');
-    expect(code(() => requestClarification(deliveredRoom(), 'B', '', '왜요?'))).toBe('invalid_input');
-    expect(code(() => requestClarification(deliveredRoom(), 'B', 'A의', ' '))).toBe('invalid_input');
-  });
-  test('stores awaiting_sender clarification on receiver', () => {
-    const r = requestClarification(deliveredRoom(), 'B', 'A의', '왜요?');
-    expect(r.participants.B!.clarification).toEqual({
-      phrase: 'A의',
-      question: '왜요?',
-      status: 'awaiting_sender',
-      supplement: null,
-    });
-  });
-  test('clarification only once per receiver', () => {
-    const r = requestClarification(deliveredRoom(), 'B', 'A의', '왜요?');
-    expect(code(() => requestClarification(r, 'B', 'A의', '또?'))).toBe('invalid_state');
-  });
-  test('requires delivered phase', () => {
-    expect(code(() => requestClarification(roomInPhase('writing'), 'B', 'A의', '?'))).toBe('invalid_state');
-  });
-});
 
 describe('recordSupplementResult', () => {
   test('supplement ok → reviewing, approve → delivered', () => {

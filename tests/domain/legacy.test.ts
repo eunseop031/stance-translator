@@ -29,3 +29,12 @@ test('profiling room reads as writing with pending defaults', () => {
   expect(room.phase).toBe('writing');
   expect(room.participants.A).toMatchObject({ pendingOriginal: null, pendingFailed: false });
 });
+
+test('old clarification without translatedQuestion uses the question it already showed', () => {
+  const raw: any = structuredClone(clarifyingRoom('awaiting_sender')); // eslint-disable-line @typescript-eslint/no-explicit-any
+  delete raw.participants.B.clarification.translatedQuestion;
+  delete raw.participants.B.questionBlocked;
+  const room = upgradeRoom(raw);
+  expect(room.participants.B!.clarification!.translatedQuestion).toBe('무슨 뜻이에요?');
+  expect(room.participants.B!.questionBlocked).toBe(false);
+});

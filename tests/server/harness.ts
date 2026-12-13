@@ -79,3 +79,9 @@ export async function deliveredRoom(svc: Svc) {
   await svc.act(r.roomId, r.tB, { type: 'approve' });
   return r;
 }
+
+/** 질문 초안을 만들고 바로 보낸다. */
+export async function askAndSend(svc: Svc, roomId: string, token: string, phrase: string, question: string) {
+  await svc.act(roomId, token, { type: 'draftClarification', phrase, question });
+  return svc.act(roomId, token, { type: 'sendClarification' });
+}

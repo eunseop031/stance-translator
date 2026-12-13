@@ -4,7 +4,7 @@ import { AiUnavailableError } from '@/lib/ai/types';
 import { ServiceError } from '@/server/room-service';
 import { createMemoryStore } from '@/server/store/memory';
 import type { RoomStore } from '@/server/store/types';
-import { FRIEND, deliveredRoom, setup, writingRoom } from './harness';
+import { FRIEND, askAndSend, deliveredRoom, setup, writingRoom } from './harness';
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -247,15 +247,15 @@ describe('행동', () => {
   test('retranslate of a supplement under review goes to the supplement', async () => {
     const { svc, ai } = setup();
     const { roomId, tA, tB } = await deliveredRoom(svc);
-    await svc.act(roomId, tA, { type: 'requestClarification', phrase: '번역문', question: '왜요?' });
+    await askAndSend(svc, roomId, tA, '번역문', '왜요?'); // 질문 번역 = 번역문-3
     await svc.act(roomId, tB, { type: 'submitSupplement', text: '사실은 피곤했어' });
     const view = await svc.act(roomId, tB, { type: 'retranslate' });
     expect(ai.calls.translate.at(-1)).toMatchObject({
       original: '사실은 피곤했어',
-      previousTranslation: '번역문-3',
-      clarification: { phrase: '번역문', question: '왜요?' },
+      previousTranslation: '번역문-4',
+      clarification: { phrase: '번역문', question: '번역문-3' },
     });
-    expect(view.incoming?.draft).toMatchObject({ translation: { text: '번역문-4' } });
+    expect(view.incoming?.draft).toMatchObject({ translation: { text: '번역문-5' } });
   });
 
   test('retranslate without a draft is invalid_state', async () => {
@@ -268,7 +268,7 @@ describe('행동', () => {
   test('declining a clarification reaches the receiver', async () => {
     const { svc } = setup();
     const { roomId, tA, tB } = await deliveredRoom(svc);
-    await svc.act(roomId, tA, { type: 'requestClarification', phrase: '번역문', question: '왜요?' });
+    await askAndSend(svc, roomId, tA, '번역문', '왜요?');
     await svc.act(roomId, tB, { type: 'declineClarification' });
     expect((await svc.view(roomId, tA)).myRequest?.status).toBe('declined');
   });
@@ -449,5 +449,62 @@ describe('상대 프로필을 기다리지 않고 쓰기', () => {
     expect(ai.calls.translate).toHaveLength(0);
     await flush();
     expect(ai.calls.translate).toHaveLength(1);
+  });
+});
+
+describe('question drafting', () => {
+  test('question is translated for the original writer and sent only after confirm', async () => {
+    const { svc, ai } = setup();
+    const { roomId, tA, tB } = await deliveredRoom(svc);
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: '번역된 질문', changes: [] } });
+    const drafted = await svc.act(roomId, tA, { type: 'draftClarification', phrase: '번역문-2', question: '뭔 소리야' });
+    expect(ai.calls.translate.at(-1)).toMatchObject({
+      original: '뭔 소리야',
+      questionAbout: '번역문-2',
+      clarification: null,
+      recipientProfile: { hurtBy: 'B가 상처받는 말', hearWell: 'B가 잘 듣는 말' },
+    });
+    expect(drafted.myRequest).toMatchObject({ status: 'drafting', question: '번역된 질문' });
+    expect((await svc.view(roomId, tB)).incoming).toBeNull();
+    expect(JSON.stringify(await svc.view(roomId, tB))).not.toContain('뭔 소리야');
+
+    const sent = await svc.act(roomId, tA, { type: 'sendClarification' });
+    expect(sent.myRequest?.status).toBe('awaiting_sender');
+    const bView = await svc.view(roomId, tB);
+    expect(bView.incoming?.question).toBe('번역된 질문');
+    expect(JSON.stringify(bView)).not.toContain('뭔 소리야');
+
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: '보충 번역', changes: [] } });
+    await svc.act(roomId, tB, { type: 'submitSupplement', text: '보충 원문' });
+    expect(ai.calls.translate.at(-1)?.clarification).toEqual({ phrase: '번역문-2', question: '번역된 질문' });
+  });
+
+  test('discard returns to no request; AI is not called for invalid phrase', async () => {
+    const { svc, ai } = setup();
+    const { roomId, tA } = await deliveredRoom(svc);
+    await svc.act(roomId, tA, { type: 'draftClarification', phrase: '번역문-2', question: 'q' });
+    expect((await svc.act(roomId, tA, { type: 'discardClarification' })).myRequest).toBeNull();
+    const calls = ai.calls.translate.length;
+    await expectServiceError(svc.act(roomId, tA, { type: 'draftClarification', phrase: '없는 문장', question: 'q' }), 'invalid_input', 400);
+    expect(ai.calls.translate).toHaveLength(calls);
+  });
+
+  test('blocked question shows questionBlocked and counts', async () => {
+    const { svc, ai } = setup();
+    const { roomId, tA } = await deliveredRoom(svc);
+    ai.translateImpl = async () => ({ safety: 'blocked', category: 'threat' });
+    const v = await svc.act(roomId, tA, { type: 'draftClarification', phrase: '번역문-2', question: '위협' });
+    expect(v).toMatchObject({ questionBlocked: true, myRequest: null, rewritesLeft: 2, stage: 'delivered' });
+  });
+
+  test('draftClarification accepts a 1000-char sentence and rejects 1001', async () => {
+    const { svc, ai } = setup();
+    const long = `${'가'.repeat(999)}.`; // 1000자
+    let n = 0;
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: ++n === 2 ? `${long}가` : `번역문-${n}`, changes: [] } });
+    const { roomId, tA } = await deliveredRoom(svc); // B의 번역문 = long + '가' (1001자)
+    await expectServiceError(svc.act(roomId, tA, { type: 'draftClarification', phrase: `${long}가`, question: 'q' }), 'invalid_input', 400);
+    const v = await svc.act(roomId, tA, { type: 'draftClarification', phrase: long, question: 'q' });
+    expect(v.myRequest?.status).toBe('drafting');
   });
 });

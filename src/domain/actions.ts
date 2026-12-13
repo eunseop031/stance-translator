@@ -10,7 +10,9 @@ export type Action =
   | { type: 'submitStance'; text: string }
   | { type: 'retranslate' }
   | { type: 'approve' }
-  | { type: 'requestClarification'; phrase: string; question: string }
+  | { type: 'draftClarification'; phrase: string; question: string }
+  | { type: 'sendClarification' }
+  | { type: 'discardClarification' }
   | { type: 'submitSupplement'; text: string }
   | { type: 'declineClarification' };
 
@@ -20,7 +22,9 @@ export const actionSchema: z.ZodType<Action> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('submitStance'), text: text(1000) }),
   z.object({ type: z.literal('retranslate') }),
   z.object({ type: z.literal('approve') }),
-  z.object({ type: z.literal('requestClarification'), phrase: text(100), question: text(200) }),
+  z.object({ type: z.literal('draftClarification'), phrase: text(1000), question: text(200) }),
+  z.object({ type: z.literal('sendClarification') }),
+  z.object({ type: z.literal('discardClarification') }),
   z.object({ type: z.literal('submitSupplement'), text: text(1000) }),
   z.object({ type: z.literal('declineClarification') }),
 ]);

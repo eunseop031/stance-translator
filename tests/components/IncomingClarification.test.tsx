@@ -22,6 +22,7 @@ const base: RoomView = {
   received: { text: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.B.stance)].text },
   sharedWant: null,
   myRequest: null,
+  questionBlocked: false,
   incoming: { phrase: '구절', question: '질문?', status: 'awaiting_sender', myBlocked: false, draft: null },
 };
 const view = (o: Partial<RoomView>): RoomView => ({ ...base, ...o });

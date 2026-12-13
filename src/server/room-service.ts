@@ -12,10 +12,12 @@ import {
   profileDecided,
   recordPendingResult,
   recordStanceResult,
+  recordQuestionResult,
   recordSupplementResult,
-  requestClarification,
   requireParticipant,
   savePendingStance,
+  sendClarification,
+  discardClarification,
   setSharedWant,
   skipProfile,
   submitProfile,
@@ -176,7 +178,7 @@ export function createRoomService(deps: Deps) {
     const c = recipient.clarification;
     const input = buildInput(room, side, job.original, {
       previousTranslation: job.previousTranslation,
-      clarification: job.record === recordSupplementResult && c ? { phrase: c.phrase, question: c.question } : null,
+      clarification: job.record === recordSupplementResult && c ? { phrase: c.phrase, question: c.translatedQuestion } : null,
     });
     const result = await ai.translate(input);
 
@@ -198,6 +200,15 @@ export function createRoomService(deps: Deps) {
       clarification: null,
       ...extra,
     };
+  }
+
+  /** 질문을 원래 글쓴이를 위해 번역해 초안으로 저장한다. 보내기는 따로 확인을 받는다. */
+  async function draftClarification(roomId: string, room: Room, side: Side, phrase: string, question: string): Promise<Room> {
+    // 사전 검증: 단계·구절·질문이 맞지 않으면 AI를 부르기 전에 DomainError로 끝난다
+    recordQuestionResult(room, side, phrase, question, PLACEHOLDER_RESULT);
+    const result = await ai.translate(buildInput(room, side, question, { questionAbout: phrase }));
+    const { after } = await mutate(roomId, (latest) => recordQuestionResult(latest, side, phrase, question, result));
+    return after;
   }
 
   /** 저장된 방에서 번역을 기다리는 쪽마다 응답 뒤 번역을 예약한다. */
@@ -275,8 +286,12 @@ export function createRoomService(deps: Deps) {
         return translateAndRecord(roomId, room, side, action);
       case 'approve':
         return approve(roomId, side);
-      case 'requestClarification':
-        return apply((r) => requestClarification(r, side, action.phrase, action.question));
+      case 'draftClarification':
+        return draftClarification(roomId, room, side, action.phrase, action.question);
+      case 'sendClarification':
+        return apply((r) => sendClarification(r, side));
+      case 'discardClarification':
+        return apply((r) => discardClarification(r, side));
       case 'declineClarification':
         return apply((r) => declineClarification(r, side));
     }

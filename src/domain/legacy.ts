@@ -21,5 +21,13 @@ export function upgradeRoom(raw: unknown): Room {
     p.pendingFailed = p.pendingFailed ?? false;
   }
 
+  // 질문 번역 확인: 옛 질문은 이미 상대에게 그대로 보였으므로 그 질문을 번역된 질문으로 본다
+  for (const side of ['A', 'B']) {
+    const p = room.participants?.[side];
+    if (!p) continue;
+    p.questionBlocked = p.questionBlocked ?? false;
+    if (p.clarification) p.clarification.translatedQuestion = p.clarification.translatedQuestion ?? p.clarification.question;
+  }
+
   return room as Room;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import type { Draft, Room, Side } from '@/domain/types';
+import type { Draft, Room, Side, TranslateResult } from '@/domain/types';
 import { viewFor } from '@/domain/view';
-import { savePendingStance, skipProfile } from '@/domain/transitions';
+import { recordQuestionResult, savePendingStance, sendClarification, skipProfile } from '@/domain/transitions';
 import { clarifyingRoom, deliveredRoom, roomInPhase, writingRoomWithStances } from './fixtures';
 
 const secretDraft = (original: string, approved: boolean): Draft => ({
@@ -146,7 +146,7 @@ describe('viewFor', () => {
     const room = clarifyingRoom('awaiting_sender');
     room.participants.B!.clarification!.status = 'declined';
     const v = viewFor(room, 'B');
-    expect(v.myRequest).toEqual({ phrase: 'A의', question: '무슨 뜻이에요?', status: 'declined', supplementText: null });
+    expect(v.myRequest).toEqual({ phrase: 'A의', question: '번역된 질문', status: 'declined', supplementText: null });
     expect(viewFor(room, 'A').incoming?.status).toBe('declined');
   });
 
@@ -177,4 +177,25 @@ test('stages: profile → write → waiting_translation, partner stage follows',
   expect(viewFor(p, 'A')).toMatchObject({ stage: 'waiting_translation', pending: { original: '비밀 원문', failed: false } });
   expect(viewFor(p, 'B').pending).toBeNull();
   expect(JSON.stringify(viewFor(p, 'B'))).not.toContain('비밀 원문');
+});
+
+test('drafting question is hidden from the partner; original question is shown to nobody', () => {
+  const OKQ: TranslateResult = { safety: 'ok', translation: { text: '번역된 질문', changes: [] } };
+  const d = recordQuestionResult(delivered(), 'B', '번역문(5)', '원래 날선 질문', OKQ);
+  expect(viewFor(d, 'A').incoming).toBeNull();
+  expect(viewFor(d, 'B').myRequest).toEqual({ phrase: '번역문(5)', question: '번역된 질문', status: 'drafting', supplementText: null });
+  const sent = sendClarification(d, 'B');
+  expect(viewFor(sent, 'A').incoming?.question).toBe('번역된 질문');
+  for (const side of ['A', 'B'] as const) {
+    expect(JSON.stringify(viewFor(d, side))).not.toContain('원래 날선 질문');
+    expect(JSON.stringify(viewFor(sent, side))).not.toContain('원래 날선 질문');
+  }
+});
+
+test('questionBlocked is shown only while delivered', () => {
+  const room = delivered();
+  room.participants.B!.questionBlocked = true;
+  expect(viewFor(room, 'B').questionBlocked).toBe(true);
+  expect(viewFor(room, 'A').questionBlocked).toBe(false);
+  expect(viewFor({ ...room, phase: 'closed' }, 'B').questionBlocked).toBe(false);
 });

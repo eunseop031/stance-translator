@@ -12,7 +12,7 @@ const base: RoomView = {
   rewritesLeft: 3, myDraft: null, pending: null,
   received: { text: '서운했어.' },
   sharedWant: '둘 다 편하게 지내고 싶어해요.',
-  myRequest: null, incoming: null,
+  myRequest: null, questionBlocked: false, incoming: null,
 };
 const view = (o: Partial<RoomView>): RoomView => ({ ...base, ...o });
 const act = () => Promise.resolve();

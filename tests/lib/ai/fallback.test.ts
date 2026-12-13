@@ -7,6 +7,7 @@ import {
   type TranslateInput,
 } from '@/lib/ai/types';
 import type { TranslateResult } from '@/domain/types';
+import { splitSentences } from '@/lib/sentences';
 
 function inputFor(original: string): TranslateInput {
   return {
@@ -15,6 +16,7 @@ function inputFor(original: string): TranslateInput {
     relationship: DEMO_SCRIPT.relationship,
     hierarchy: null,
     previousTranslation: null,
+    questionAbout: null,
     clarification: null,
   };
 }
@@ -29,6 +31,7 @@ function failingClient(): AiClient {
 const keyA = normalizeKey(DEMO_SCRIPT.A.stance);
 const keyB = normalizeKey(DEMO_SCRIPT.B.stance);
 const keyS = normalizeKey(DEMO_SCRIPT.A.supplement);
+const keyQ = normalizeKey(DEMO_SCRIPT.B.clarification.question);
 
 describe('normalizeKey', () => {
   test('trims and collapses whitespace', () => {
@@ -126,6 +129,20 @@ describe('withDemoFallback', () => {
   });
 });
 
+describe('demo question', () => {
+  test('has a stored translation', async () => {
+    const client = withDemoFallback(failingClient());
+    const r = await client.translate({
+      ...inputFor(DEMO_SCRIPT.B.clarification.question),
+      questionAbout: DEMO_SCRIPT.B.clarification.phrase,
+    });
+    expect(r.safety).toBe('ok');
+  });
+  test('phrase is a sentence of the demo translation', () => {
+    expect(splitSentences(DEMO_RESPONSES.translations[keyA].text)).toContain(DEMO_SCRIPT.B.clarification.phrase);
+  });
+});
+
 describe('demo script data', () => {
   test('demo A translation mentions B profile basis', () => {
     const t = DEMO_RESPONSES.translations[keyA];
@@ -144,12 +161,12 @@ describe('demo script data', () => {
   });
 
   test('every change.original is a substring of its source text', () => {
-    const sources = [DEMO_SCRIPT.A.stance, DEMO_SCRIPT.B.stance, DEMO_SCRIPT.A.supplement];
+    const sources = [DEMO_SCRIPT.A.stance, DEMO_SCRIPT.B.stance, DEMO_SCRIPT.A.supplement, DEMO_SCRIPT.B.clarification.question];
     expect(Object.keys(DEMO_RESPONSES.translations).sort()).toEqual(
       sources.map(normalizeKey).sort(),
     );
     for (const [key, t] of Object.entries(DEMO_RESPONSES.translations)) {
-      expect(t.changes.length).toBeGreaterThan(0);
+      if (key !== keyQ) expect(t.changes.length).toBeGreaterThan(0);
       for (const c of t.changes) {
         expect(key).toContain(c.original);
         if (c.replacement !== null) expect(t.text).toContain(c.replacement);
@@ -191,7 +208,7 @@ describe('demo script data', () => {
     expect(DEMO_SCRIPT.A.stance).toBe('너는 맨날 설거지를 미루잖아. 진짜 이기적이야.');
     expect(DEMO_SCRIPT.B.stance).toBe('나도 바빠서 그런 건데 매번 잔소리하니까 집에 오기 싫어.');
     expect(DEMO_SCRIPT.B.clarification).toEqual({
-      phrase: '나 혼자만 신경 쓰는 것 같아서',
+      phrase: '요즘 설거지가 쌓여 있으면 나 혼자만 신경 쓰는 것 같아서 서운했어.',
       question: '어떤 때 그렇게 느꼈는지 알려줄래?',
     });
     expect(DEMO_SCRIPT.A.supplement).toBe('어제도 내가 퇴근하고 와서 혼자 다 했잖아. 그때 좀 지쳤어.');

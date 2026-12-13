@@ -14,8 +14,23 @@ const base: TranslateInput = {
   relationship: { kind: 'family', customLabel: null },
   hierarchy: 'sender_senior',
   previousTranslation: null,
+  questionAbout: null,
   clarification: null,
 };
+
+describe('question translation', () => {
+  test('names the picked sentence and says it is a question', () => {
+    const p = buildTranslatePrompt({ ...base, original: '이게 무슨 말이야?', questionAbout: '서운했어.' });
+    expect(p).toContain('이 글은 받는 사람의 글 중 짚은 문장에 대한 질문이다');
+    expect(p).toContain('<<<짚은 문장>>>\n서운했어.\n<<<끝>>>');
+  });
+  test('omits the picked sentence when not a question', () => {
+    expect(buildTranslatePrompt(base)).not.toContain('짚은 문장');
+  });
+  test('system prompt keeps a question a question', () => {
+    expect(TRANSLATE_SYSTEM).toContain('질문을 번역할 때');
+  });
+});
 
 describe('toPromptHierarchy', () => {
   test('maps room hierarchy to sender view', () => {

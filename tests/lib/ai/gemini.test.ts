@@ -9,6 +9,7 @@ const input: TranslateInput = {
   relationship: { kind: 'friend', customLabel: null },
   hierarchy: null,
   previousTranslation: null,
+  questionAbout: null,
   clarification: null,
 };
 

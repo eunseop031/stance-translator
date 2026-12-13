@@ -194,6 +194,7 @@ export function createRoomService(deps: Deps) {
       relationship: room.relationship,
       hierarchy: toPromptHierarchy(room.hierarchy, side),
       previousTranslation: null,
+      questionAbout: null,
       clarification: null,
       ...extra,
     };

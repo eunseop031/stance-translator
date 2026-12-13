@@ -26,6 +26,7 @@ ai.translate({
   relationship: { kind: 'custom', customLabel: '룸메이트' },
   hierarchy: null,
   previousTranslation: null,
+  questionAbout: null,
   clarification: null,
 })
   .then((r) => console.log(JSON.stringify(r, null, 2)))

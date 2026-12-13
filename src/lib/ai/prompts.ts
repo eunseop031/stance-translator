@@ -22,6 +22,7 @@ export const TRANSLATE_SYSTEM = `당신은 다툰 두 사람 사이의 "입장 �
 - 상대의 성격이나 인격을 규정하는 말(이기적이야, 게을러 등)은 "~로 느껴져"처럼 감싸서 남기지 말고, 보내는 사람의 감정(서운해, 지쳤어 등)으로 바꾼다. 상대를 탓하는 말투(~잖아, 맨날, 매번)는 상황을 말하는 표현으로 바꾼다.
 - 위계가 주어지면 그에 맞는 말투를 쓴다. 위계가 주어지지 않으면 원문의 말투 수준(반말이면 반말, 존댓말이면 존댓말)을 그대로 따른다. 반말 원문을 "저는 ~요"처럼 존댓말로 바꾸지 않는다.
 - 다시 번역할 때는 직전 번역본과 다른 표현을 시도하되, 원문의 뜻은 그대로 지킨다.
+- 질문을 번역할 때는 질문의 형태와 묻는 내용을 지키고, 답이나 짐작을 더하지 않는다.
 - 보충 설명을 번역할 때는, 받는 사람이 짚은 구절과 질문에 대한 보내는 사람의 설명을 받는 사람에게 전달하는 글로 옮긴다. 설명을 대신 지어내거나 풀어 쓰지 않는다.
 
 출력 규칙
@@ -97,6 +98,9 @@ export function buildTranslatePrompt(input: TranslateInput): string {
   }
   if (input.previousTranslation !== null) {
     lines.push('', '직전 번역본 (다시 번역 요청이다. 이와 다른 표현으로 번역한다)', wrap('직전 번역', input.previousTranslation));
+  }
+  if (input.questionAbout !== null) {
+    lines.push('', '이 글은 받는 사람의 글 중 짚은 문장에 대한 질문이다', wrap('짚은 문장', input.questionAbout));
   }
   lines.push('', '보내는 사람이 쓴 글 (번역할 대상)', wrap('원문', input.original));
   return lines.join('\n');

@@ -222,23 +222,32 @@ export function createRoomService(deps: Deps) {
   }
 
   async function translatePending(roomId: string, side: Side): Promise<void> {
-    const { room } = await load(roomId);
-    const me = room.participants[side];
-    const original = me?.pendingOriginal;
-    if (!me || !original || me.pendingFailed || !profileDecided(room.participants[otherSide(side)])) return;
-    const markFailed = () => mutate(roomId, (latest) => markPendingFailed(latest, side, original));
+    // 어떤 이유로든 번역이 조용히 끝나면 양쪽이 24시간 막히므로, 처음 불러오기부터 실패 표시 대상에 넣는다
+    let original: string | undefined;
+    // 실패 표시는 최선을 다하되, 저장마저 실패하면 삼키지 않고 기록만 남긴다(원래 오류는 호출한 쪽이 처리)
+    const markFailed = async () => {
+      try {
+        await mutate(roomId, (latest) =>
+          markPendingFailed(latest, side, original ?? latest.participants[side]?.pendingOriginal ?? ''),
+        );
+      } catch (e) {
+        if (e instanceof DomainError) return; // 그 사이 번역이 끝났거나 원문이 바뀌었다
+        console.error('[room-service] 번역 실패 표시 저장 실패', roomId, side, e);
+      }
+    };
     try {
+      const { room } = await load(roomId);
+      const me = room.participants[side];
+      original = me?.pendingOriginal ?? undefined;
+      if (!me || !original || me.pendingFailed || !profileDecided(room.participants[otherSide(side)])) return;
       const result = await ai.translate(buildInput(room, side, original));
-      await mutate(roomId, (latest) => recordPendingResult(latest, side, original, result));
+      await mutate(roomId, (latest) => recordPendingResult(latest, side, original!, result));
     } catch (e) {
       if (e instanceof AiUnavailableError) {
         await markFailed();
         return;
       }
-      if (!(e instanceof DomainError)) {
-        // 다시 시도할 수 있게 실패로 표시해 두고(실패하면 그대로 둔다), 원래 오류는 later가 기록한다
-        await markFailed().catch(() => {});
-      }
+      if (!(e instanceof DomainError)) await markFailed();
       throw e;
     }
   }

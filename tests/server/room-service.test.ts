@@ -439,6 +439,35 @@ describe('상대 프로필을 기다리지 않고 쓰기', () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
+  test('transient load failure at the start of the deferred task marks pending failed', async () => {
+    const { svc, store, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    vi.spyOn(store, 'get').mockRejectedValueOnce(new Error('transient'));
+    await flush();
+    expect((await svc.view(roomId, tA)).pending).toEqual({ original: 'A 원문', failed: true });
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  test('failing failure-save after AI unavailable is logged', async () => {
+    const { svc, ai, store, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    ai.translateImpl = async () => {
+      throw new AiUnavailableError();
+    };
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    vi.spyOn(store, 'update').mockRejectedValue(new Error('db down'));
+    consoleError.mockClear();
+    await flush();
+    expect(consoleError).toHaveBeenCalled();
+    const logged = consoleError.mock.calls.map((c) => c.map(String).join(' ')).join('\n');
+    expect(logged).toContain('실패 표시');
+  });
+
   test('second stance while deferred translation is pending is rejected', async () => {
     const { svc, ai, flush } = setup();
     const { roomId, tA, tB } = await joined(svc);

@@ -25,6 +25,8 @@ export interface Deps {
   store: RoomStore;
   ai: AiClient;
   notify: (roomId: string) => Promise<void>;
+  /** 응답을 보낸 뒤에 돌릴 일. 서비스 안에서는 later()로만 부른다. */
+  defer: (task: () => Promise<void>) => void;
   now: () => Date;
   newId: () => string;
   newToken: () => string;
@@ -125,12 +127,15 @@ export function createRoomService(deps: Deps) {
     return stored;
   }
 
-  async function announce(roomId: string): Promise<void> {
-    try {
-      await deps.notify(roomId);
-    } catch (e) {
-      console.error('[room-service] 알림 실패', roomId, e);
-    }
+  /** 응답 뒤로 미룬다. 실패해도 밖으로 던지지 않고 기록만 남긴다. */
+  function later(label: string, task: () => Promise<void>): void {
+    deps.defer(async () => {
+      try {
+        await task();
+      } catch (e) {
+        console.error(`[room-service] ${label} 실패`, e);
+      }
+    });
   }
 
   /** 최신 방을 불러와 전이를 적용하고 버전 검사로 저장한다. 충돌이면 다시 불러와 재적용한다. */
@@ -139,7 +144,7 @@ export function createRoomService(deps: Deps) {
       const { room, version } = await load(roomId);
       const after = apply(room);
       if (await store.update(roomId, version, after)) {
-        await announce(roomId);
+        later('알림', () => deps.notify(roomId));
         return { before: room, after };
       }
     }
@@ -218,16 +223,13 @@ export function createRoomService(deps: Deps) {
         const parsed = createRoomSchema.safeParse(input);
         if (!parsed.success) throw fail('invalid_input');
         const now = deps.now();
-        try {
+        later('만료된 방 정리', async () => {
           await store.removeExpired(now);
-        } catch (e) {
-          console.error('[room-service] 만료된 방 정리 실패', e);
-        }
+        });
         const roomId = deps.newId();
         const token = deps.newToken();
         const room = createRoom({ id: roomId, now, tokenA: token, ...parsed.data });
         await store.insert(room);
-        await announce(roomId);
         return { roomId, token };
       });
     },

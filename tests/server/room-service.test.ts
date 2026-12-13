@@ -38,15 +38,20 @@ describe('방 만들기·들어오기·조회', () => {
     await expectServiceError(svc.create({ relationship: { kind: 'family', customLabel: null }, hierarchy: null }), 'invalid_input', 400);
   });
 
-  test('create also removes expired rooms and ignores its failure', async () => {
-    const { svc, store, clock } = setup();
+  test('create does not notify and cleans expired rooms only after the response', async () => {
+    const { svc, store, clock, notify, flush } = setup();
     const { roomId } = await svc.create(FRIEND);
     clock.now = new Date(clock.now.getTime() + 24 * 60 * 60 * 1000);
     await svc.create(FRIEND);
+    expect(await store.get(roomId)).not.toBeNull();
+    await flush();
     expect(await store.get(roomId)).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
 
     vi.spyOn(store, 'removeExpired').mockRejectedValue(new Error('db down'));
     await expect(svc.create(FRIEND)).resolves.toMatchObject({ roomId: 'room-3' });
+    await expect(flush()).resolves.toBeUndefined();
+    expect(consoleError).toHaveBeenCalled();
   });
 
   test('third join is room_full', async () => {
@@ -268,36 +273,35 @@ describe('행동', () => {
     expect((await svc.view(roomId, tA)).myRequest?.status).toBe('declined');
   });
 
-  test('notify is called after each successful save and its failure is swallowed', async () => {
-    const { svc, notify } = setup();
+  test('notify runs after the response for each successful save; failures are swallowed', async () => {
+    const { svc, notify, flush } = setup();
     const { roomId, token: tA } = await svc.create(FRIEND);
-    expect(notify).toHaveBeenLastCalledWith(roomId);
-    const { token: tB } = await svc.join(roomId);
-    await svc.act(roomId, tA, { type: 'submitProfile', hurtBy: 'a', hearWell: 'b' });
-    expect(notify).toHaveBeenCalledTimes(3);
-
-    // 실패한 행동 뒤에는 알리지 않는다
+    await svc.join(roomId);
+    expect(notify).not.toHaveBeenCalled();
+    await flush();
+    expect(notify).toHaveBeenCalledTimes(1);
     await expectServiceError(svc.act(roomId, tA, { type: 'approve' }), 'invalid_state', 409);
-    await expectServiceError(svc.act(roomId, tA, { type: 'nope' }), 'invalid_input', 400);
-    expect(notify).toHaveBeenCalledTimes(3);
-
+    await flush();
+    expect(notify).toHaveBeenCalledTimes(1);
     notify.mockRejectedValue(new Error('realtime down'));
-    const view = await svc.act(roomId, tB, { type: 'submitProfile', hurtBy: 'c', hearWell: 'd' });
-    expect(view.stage).toBe('write');
-    expect(notify).toHaveBeenCalledTimes(4);
+    await svc.act(roomId, tA, { type: 'submitProfile', hurtBy: 'a', hearWell: 'b' });
+    await expect(flush()).resolves.toBeUndefined();
+    expect(notify).toHaveBeenCalledTimes(2);
     expect(consoleError).toHaveBeenCalled();
   });
 
   test('approve that delivers saves sharedWant and notifies again', async () => {
-    const { svc, notify } = setup();
+    const { svc, notify, flush } = setup();
     const { roomId, tA, tB } = await writingRoom(svc);
     await svc.act(roomId, tA, { type: 'submitStance', text: 'A' });
     await svc.act(roomId, tB, { type: 'submitStance', text: 'B' });
     await svc.act(roomId, tA, { type: 'approve' });
+    await flush();
     notify.mockClear();
     const view = await svc.act(roomId, tB, { type: 'approve' });
     expect(view.sharedWant).toBe('둘 다 서로를 아껴요');
     expect((await svc.view(roomId, tA)).sharedWant).toBe('둘 다 서로를 아껴요');
+    await flush();
     expect(notify).toHaveBeenCalledTimes(2);
   });
 

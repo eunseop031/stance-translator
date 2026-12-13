@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { after } from 'next/server';
 import { withDemoFallback } from '@/lib/ai/fallback';
 import { createGeminiAi, geminiGenerateFn } from '@/lib/ai/gemini';
 import { createBroadcastNotifier } from './notify';
@@ -27,6 +28,7 @@ export function getRoomService(): RoomService {
     store: createSupabaseStore(client),
     ai,
     notify: createBroadcastNotifier(url, serviceKey),
+    defer: (task) => after(task),
     now: () => new Date(),
     newId: () => randomBytes(9).toString('base64url'),
     newToken: () => randomUUID(),

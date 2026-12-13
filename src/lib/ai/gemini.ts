@@ -138,6 +138,9 @@ export const SAFETY_SETTINGS = [
 /** 기본 생각 단계는 Flash에서 8~10초가 걸린다. LOW는 약 3초이고 번역 품질과 안전 판단이 같았다. */
 export const THINKING_CONFIG = { thinkingLevel: ThinkingLevel.LOW };
 
+/** 응답이 멈춘 호출이 함수 최대 시간까지 붙들리지 않도록 끊는다. 끊긴 호출은 AiUnavailableError가 된다. */
+export const GEMINI_TIMEOUT_MS = 30_000;
+
 export function geminiGenerateFn(apiKey: string): GenerateFn {
   const ai = new GoogleGenAI({ apiKey });
   return async ({ model, systemInstruction, prompt, schema }) => {
@@ -150,6 +153,7 @@ export function geminiGenerateFn(apiKey: string): GenerateFn {
         responseJsonSchema: schema,
         safetySettings: SAFETY_SETTINGS,
         thinkingConfig: THINKING_CONFIG,
+        abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       },
     });
     const blockedBySafety = isProviderBlocked(res);

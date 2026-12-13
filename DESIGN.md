@@ -79,7 +79,8 @@
 - **오류 `alertText`**: error 색 caption. `role="alert"`를 유지한다.
 - **선택 칩**: 라디오를 숨기지 않고 시각적으로만 감춘 채(`sr-only`) 라벨을 칩으로 그린다. 선택되면 ink 바탕에 canvas 글자. 키보드 포커스 링을 보인다.
 - **기다림 `WaitingState`**: 가운데 정렬, 천천히 깜빡이는 코랄 점과 title 글꼴 문구. `prefers-reduced-motion`이면 깜빡이지 않는다.
-- **진행 표시 `StageSteps`**: 방 화면 위에 초대 → 프로필 → 입장 → 전달 네 단계의 가는 막대. 지난 단계는 accent 40%, 지금 단계는 accent 막대와 ink 글자, 남은 단계는 hairline 막대와 muted 글자. 현재 단계에 `aria-current="step"`. 닫힌 방에서는 숨긴다.
+- **진행 표시 `StageSteps`**: 방 화면 위에 초대 → 프로필 → 입장 → 전달 네 단계의 가는 막대. 상대 프로필을 기다리며 번역되는 중(`waiting_translation`)도 입장 단계로 친다. 지난 단계는 accent 40%, 지금 단계는 accent 막대와 ink 글자, 남은 단계는 hairline 막대와 muted 글자. 현재 단계에 `aria-current="step"`. 닫힌 방에서는 숨긴다.
+- **진행 안내 `ProgressNote`**: AI를 기다리는 동안만 보이는 한 줄 안내(`role="status"`)와 가는 막대. 시간이 지나면 문구가 바뀌고, 막대는 6초에 걸쳐 90%까지 찬다. `prefers-reduced-motion`이면 막대를 숨긴다.
 - **강조 판("둘 다 원하는 것")**: surface-soft 바탕에 왼쪽 3px accent 줄, 오른쪽 모서리만 12px. 세리프 17px 500.
 
 ## 움직임

@@ -20,7 +20,7 @@ export interface Participant {
   token: string;
   profile: ProfileState;
   stance: Draft | null;              // 번역이 성공해야 생긴다. 거부된 글은 저장하지 않는다
-  blockedCount: number;              // 입장+보충 누적
+  blockedCount: number;              // 입장·보충 설명·질문 누적
   blocked: boolean;                  // 직전 제출이 거부되어 안내 화면을 봐야 함
   clarification: Clarification | null; // 이 사람이 '받은' 번역에 대해 남긴 요청
   pendingOriginal: string | null;    // 상대 프로필이 정해지길 기다리는 원문(서버가 나중에 번역)

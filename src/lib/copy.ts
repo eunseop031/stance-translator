@@ -1,5 +1,6 @@
 // 고정 문구 — 정확히 이대로 사용한다.
 export const COPY = {
+  serviceName: '닿는말',
   subtitle: '판결 대신 번역',
   firstNotice: '시연용 서비스이며 입력 내용이 AI 제공사로 전송됩니다',
   profileHurtBy: '나는 이런 말에 상처받아요',

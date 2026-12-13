@@ -1,4 +1,4 @@
-# DESIGN.md — 입장 번역기
+# DESIGN.md — 닿는말
 
 화면을 만들거나 고칠 때 이 문서를 따른다. 토큰의 실제 값은 `src/app/globals.css`, 공통 클래스는 `src/components/ui.ts`에 있다.
 

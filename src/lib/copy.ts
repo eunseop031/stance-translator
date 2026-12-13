@@ -19,5 +19,11 @@ export const COPY = {
     { label: '자살예방상담 109', tel: '109' },
     { label: '경찰 112', tel: '112' },
   ],
+  progress: [
+    { at: 0, text: '글을 읽고 있어요' },
+    { at: 1500, text: '상대에게 잘 들리는 표현을 고르고 있어요' },
+    { at: 3500, text: '바뀐 부분을 정리하고 있어요' },
+    { at: 8000, text: '조금만 더 기다려 주세요' },
+  ],
   profileBasis: (profileBasis: string) => `(상대 프로필: "${profileBasis}")`,
 } as const;

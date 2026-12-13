@@ -25,8 +25,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className={`${sans.variable} ${serif.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <header className="mx-auto flex h-14 w-full max-w-md items-center px-5">
-          <Link href="/" className="flex items-center gap-2 font-serif text-[17px] font-medium tracking-[-0.01em] text-ink">
-            <span aria-hidden className="size-2 rounded-full bg-accent" />
+          <Link href="/" className="flex items-center gap-2.5 font-serif text-[22px] font-medium tracking-[-0.01em] text-ink">
+            <span aria-hidden className="size-2.5 rounded-full bg-accent" />
             {COPY.serviceName}
           </Link>
         </header>

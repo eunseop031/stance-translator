@@ -9,6 +9,7 @@ const emptyParticipant = (token: string) => ({
   clarification: null,
   pendingOriginal: null,
   pendingFailed: false,
+  pendingSince: null,
   questionBlocked: false,
 });
 

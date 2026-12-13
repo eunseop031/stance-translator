@@ -27,7 +27,7 @@ test('profiling room reads as writing with pending defaults', () => {
   delete raw.participants.A.pendingFailed;
   const room = upgradeRoom(raw);
   expect(room.phase).toBe('writing');
-  expect(room.participants.A).toMatchObject({ pendingOriginal: null, pendingFailed: false });
+  expect(room.participants.A).toMatchObject({ pendingOriginal: null, pendingFailed: false, pendingSince: null });
 });
 
 test('old clarification without translatedQuestion uses the question it already showed', () => {

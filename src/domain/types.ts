@@ -25,6 +25,7 @@ export interface Participant {
   clarification: Clarification | null; // 이 사람이 '받은' 번역에 대해 남긴 요청
   pendingOriginal: string | null;    // 상대 프로필이 정해지길 기다리는 원문(서버가 나중에 번역)
   pendingFailed: boolean;            // 기다리던 번역이 실패해 다시 시도가 필요함
+  pendingSince: string | null;       // 원문을 맡긴 시각(ISO). 번역이 멈춘 채 오래 걸렸는지 가늠한다
   questionBlocked: boolean;          // 직전 질문 번역이 거부되어 안내를 봐야 함
 }
 export type Phase = 'created' | 'writing' | 'delivered' | 'closed';

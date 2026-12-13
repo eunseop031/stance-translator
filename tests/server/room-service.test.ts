@@ -464,8 +464,27 @@ describe('상대 프로필을 기다리지 않고 쓰기', () => {
     consoleError.mockClear();
     await flush();
     expect(consoleError).toHaveBeenCalled();
-    const logged = consoleError.mock.calls.map((c) => c.map(String).join(' ')).join('\n');
+    const logged = consoleError.mock.calls.map((c: unknown[]) => c.map(String).join(' ')).join('\n');
     expect(logged).toContain('실패 표시');
+  });
+
+  test('resubmit within 60s of a stuck pending is rejected, after 60s it translates', async () => {
+    for (const [ms, ok] of [[30_000, false], [61_000, true]] as const) {
+      const { svc, ai, clock } = setup();
+      const { roomId, tA, tB } = await joined(svc);
+      await svc.act(roomId, tA, { type: 'skipProfile' });
+      await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+      await svc.act(roomId, tB, { type: 'skipProfile' }); // 번역은 flush하지 않아 멈춘 상태
+      clock.now = new Date(clock.now.getTime() + ms);
+      const retry = svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+      if (!ok) {
+        await expectServiceError(retry, 'invalid_state', 409);
+        expect(ai.calls.translate).toHaveLength(0);
+      } else {
+        expect(await retry).toMatchObject({ stage: 'review', pending: null });
+        expect(ai.calls.translate).toHaveLength(1);
+      }
+    }
   });
 
   test('second stance while deferred translation is pending is rejected', async () => {

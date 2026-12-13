@@ -5,6 +5,8 @@ import {
   markPendingFailed,
   recordPendingResult,
   recordStanceResult,
+  PENDING_STALE_MS,
+  pendingInFlight,
   savePendingStance,
   skipProfile,
 } from '@/domain/transitions';
@@ -124,11 +126,12 @@ describe('currentDraftOf', () => {
   });
 });
 
+const T0 = new Date('2026-12-12T00:00:00.000Z');
 describe('pending stance', () => {
   const undecided = () => roomInPhase('writing', { profiles: false });
   test('pending stance is saved, failed, then translated', () => {
     const r = skipProfile(undecided(), 'A');
-    const p = savePendingStance(r, 'A', '원문');
+    const p = savePendingStance(r, 'A', '원문', T0);
     expect(p.participants.A).toMatchObject({ pendingOriginal: '원문', pendingFailed: false, stance: null });
     const f = markPendingFailed(p, 'A', '원문');
     expect(f.participants.A.pendingFailed).toBe(true);
@@ -137,12 +140,12 @@ describe('pending stance', () => {
     expect(() => recordPendingResult(done, 'A', '원문', OK)).toThrow(invalidState);
   });
   test('pending result needs the same original', () => {
-    const p = savePendingStance(skipProfile(undecided(), 'A'), 'A', '원문');
+    const p = savePendingStance(skipProfile(undecided(), 'A'), 'A', '원문', T0);
     expect(() => recordPendingResult(p, 'A', '다른 글', OK)).toThrow(invalidState);
     expect(() => markPendingFailed(p, 'A', '다른 글')).toThrow(invalidState);
   });
   test('blocked pending result counts and clears pending', () => {
-    const p = savePendingStance(skipProfile(undecided(), 'A'), 'A', '원문');
+    const p = savePendingStance(skipProfile(undecided(), 'A'), 'A', '원문', T0);
     const b = recordPendingResult(p, 'A', '원문', BLOCK);
     expect(b.participants.A).toMatchObject({ pendingOriginal: null, blocked: true, blockedCount: 1 });
   });
@@ -150,20 +153,42 @@ describe('pending stance', () => {
     let r = skipProfile(undecided(), 'A');
     r = recordStanceResult(r, 'A', '위험한 글', BLOCK);
     expect(r.participants.A.blocked).toBe(true);
-    r = savePendingStance(r, 'A', '고친 글');
+    r = savePendingStance(r, 'A', '고친 글', T0);
     expect(r.participants.A).toMatchObject({ blocked: false, pendingOriginal: '고친 글', blockedCount: 1 });
     expect(viewFor(r, 'A').stage).toBe('waiting_translation');
   });
   test('plain recordStanceResult after a failed pending clears pending', () => {
     let r = skipProfile(skipProfile(undecided(), 'A'), 'B');
-    r = markPendingFailed(savePendingStance(r, 'A', '원문'), 'A', '원문');
+    r = markPendingFailed(savePendingStance(r, 'A', '원문', T0), 'A', '원문');
     expect(r.participants.A).toMatchObject({ pendingOriginal: '원문', pendingFailed: true });
     const done = recordStanceResult(r, 'A', '원문', OK);
     expect(done.participants.A).toMatchObject({ pendingOriginal: null, pendingFailed: false, stance: { original: '원문' } });
   });
+  test('pendingSince is set on save, kept on failure, cleared on result', () => {
+    const p = savePendingStance(skipProfile(skipProfile(undecided(), 'A'), 'B'), 'A', '원문', T0);
+    expect(p.participants.A.pendingSince).toBe(T0.toISOString());
+    expect(markPendingFailed(p, 'A', '원문').participants.A.pendingSince).toBe(T0.toISOString());
+    expect(recordPendingResult(p, 'A', '원문', OK).participants.A.pendingSince).toBeNull();
+    expect(recordStanceResult(p, 'A', '원문', OK).participants.A.pendingSince).toBeNull();
+    expect(recordStanceResult(p, 'A', '원문', BLOCK).participants.A.pendingSince).toBeNull();
+  });
+  test('pendingInFlight: decided partner, not failed, fresh', () => {
+    const base = skipProfile(undecided(), 'A');
+    const waiting = savePendingStance(base, 'A', '원문', T0);
+    const at = (ms: number) => new Date(T0.getTime() + ms);
+    expect(pendingInFlight(waiting, 'A', at(1000))).toBe(false); // 상대가 아직 정하지 않음
+    const decided = skipProfile(waiting, 'B');
+    expect(pendingInFlight(decided, 'A', at(PENDING_STALE_MS - 1))).toBe(true);
+    expect(pendingInFlight(decided, 'A', at(PENDING_STALE_MS))).toBe(false);
+    expect(pendingInFlight(markPendingFailed(decided, 'A', '원문'), 'A', at(1000))).toBe(false);
+    expect(pendingInFlight(decided, 'B', at(1000))).toBe(false);
+    const legacy = structuredClone(decided);
+    legacy.participants.A.pendingSince = null;
+    expect(pendingInFlight(legacy, 'A', at(10 * PENDING_STALE_MS))).toBe(true);
+  });
   test('writing requires my own profile decision first', () => {
     const r = undecided();
-    expect(() => savePendingStance(r, 'A', '원문')).toThrow(invalidState);
+    expect(() => savePendingStance(r, 'A', '원문', T0)).toThrow(invalidState);
     expect(() => recordStanceResult(r, 'A', '원문', OK)).toThrow(invalidState);
   });
 });

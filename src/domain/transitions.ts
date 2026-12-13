@@ -20,6 +20,7 @@ const newParticipant = (token: string): Participant => ({
   clarification: null,
   pendingOriginal: null,
   pendingFailed: false,
+  pendingSince: null,
   questionBlocked: false,
 });
 
@@ -111,7 +112,7 @@ function applyBlocked(room: Room, side: Side, me: Participant, flag: 'blocked' |
 }
 
 /** 상대 프로필이 아직이라 번역을 미룰 원문을 저장한다. 상대 프로필은 검사하지 않는다(경쟁은 서비스가 처리). */
-export function savePendingStance(room: Room, side: Side, original: string): Room {
+export function savePendingStance(room: Room, side: Side, original: string, at: Date): Room {
   if (room.phase !== 'writing') throw new DomainError('invalid_state');
   const me = requireParticipant(room, side);
   if (!profileDecided(me)) throw new DomainError('invalid_state', '먼저 프로필을 정해 주세요');
@@ -120,8 +121,20 @@ export function savePendingStance(room: Room, side: Side, original: string): Roo
     ...me,
     pendingOriginal: original,
     pendingFailed: false,
+    pendingSince: at.toISOString(),
     blocked: false,
   });
+}
+
+/** 이 시간이 지나도 끝나지 않은 번역은 멈춘 것으로 보고 다시 보낼 수 있게 한다. */
+export const PENDING_STALE_MS = 60_000;
+
+/** 내 글을 번역하는 중인가: 상대가 정했고, 실패 표시가 없으며, 아직 오래되지 않았다. */
+export function pendingInFlight(room: Room, side: Side, now: Date): boolean {
+  const me = room.participants[side];
+  if (!me || me.pendingOriginal === null || me.pendingFailed) return false;
+  if (!profileDecided(room.participants[otherSide(side)])) return false;
+  return me.pendingSince === null || now.getTime() - new Date(me.pendingSince).getTime() < PENDING_STALE_MS;
 }
 
 function requirePending(room: Room, side: Side, original: string): Participant {
@@ -170,9 +183,10 @@ export function recordStanceResult(
       blocked: false,
       pendingOriginal: null,
       pendingFailed: false,
+      pendingSince: null,
     });
   }
-  return applyBlocked(room, side, { ...me, stance: null, pendingOriginal: null, pendingFailed: false }, 'blocked');
+  return applyBlocked(room, side, { ...me, stance: null, pendingOriginal: null, pendingFailed: false, pendingSince: null }, 'blocked');
 }
 
 export function approveDraft(room: Room, side: Side): Room {

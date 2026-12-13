@@ -9,6 +9,7 @@ import {
   joinRoom,
   markPendingFailed,
   otherSide,
+  pendingInFlight,
   profileDecided,
   recordPendingResult,
   recordStanceResult,
@@ -164,14 +165,13 @@ export function createRoomService(deps: Deps) {
     job.record(room, side, job.original, PLACEHOLDER_RESULT);
 
     const recipient = requireParticipant(room, otherSide(side));
-    const mine = requireParticipant(room, side);
-    if (action.type === 'submitStance' && mine.pendingOriginal && !mine.pendingFailed && profileDecided(recipient)) {
+    if (action.type === 'submitStance' && pendingInFlight(room, side, deps.now())) {
       throw new DomainError('invalid_state', '이미 번역 중이에요');
     }
     if (!profileDecided(recipient)) {
       if (action.type !== 'submitStance') throw new DomainError('invalid_state', '상대 프로필이 없어요');
       // 상대 프로필을 기다리는 원문으로 저장하고, 상대가 정해지면 응답 뒤에 번역한다
-      const { after } = await mutate(roomId, (latest) => savePendingStance(latest, side, job.original));
+      const { after } = await mutate(roomId, (latest) => savePendingStance(latest, side, job.original, deps.now()));
       schedulePending(roomId, after);
       return after;
     }

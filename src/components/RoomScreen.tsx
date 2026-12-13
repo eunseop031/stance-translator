@@ -130,6 +130,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
       content = (
         <PendingTranslation
           pending={view.pending!}
+          partnerDecided={view.partnerStage !== 'profile'}
           onRetry={(text) => run({ type: 'submitStance', text })}
         />
       );

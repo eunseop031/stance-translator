@@ -173,7 +173,7 @@ test('stages: profile → write → waiting_translation, partner stage follows',
   const s = skipProfile(r, 'A');
   expect(viewFor(s, 'A').stage).toBe('write');
   expect(viewFor(s, 'B').partnerStage).toBe('writing');
-  const p = savePendingStance(s, 'A', '비밀 원문');
+  const p = savePendingStance(s, 'A', '비밀 원문', new Date());
   expect(viewFor(p, 'A')).toMatchObject({ stage: 'waiting_translation', pending: { original: '비밀 원문', failed: false } });
   expect(viewFor(p, 'B').pending).toBeNull();
   expect(JSON.stringify(viewFor(p, 'B'))).not.toContain('비밀 원문');

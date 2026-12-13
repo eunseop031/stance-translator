@@ -19,6 +19,7 @@ export function upgradeRoom(raw: unknown): Room {
     if (!p) continue;
     p.pendingOriginal = p.pendingOriginal ?? null;
     p.pendingFailed = p.pendingFailed ?? false;
+    p.pendingSince = p.pendingSince ?? null;
   }
 
   // 질문 번역 확인: 옛 질문은 이미 상대에게 그대로 보였으므로 그 질문을 번역된 질문으로 본다

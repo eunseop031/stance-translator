@@ -11,7 +11,7 @@ const STEPS = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-10 px-5 pt-6 pb-16">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-10 px-5 pt-2 pb-16">
       <header className="flex flex-col gap-3">
         <h1 className="font-serif text-[34px] font-medium leading-tight tracking-[-0.02em] text-ink">{COPY.subtitle}</h1>
         <p className="text-body">

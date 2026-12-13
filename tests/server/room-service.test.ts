@@ -332,3 +332,84 @@ describe('행동', () => {
     expect(ai.calls.sharedWant).toHaveLength(1);
   });
 });
+
+type Svc = ReturnType<typeof setup>['svc'];
+
+describe('상대 프로필을 기다리지 않고 쓰기', () => {
+  async function joined(svc: Svc) {
+    const { roomId, token: tA } = await svc.create(FRIEND);
+    const { token: tB } = await svc.join(roomId);
+    return { roomId, tA, tB };
+  }
+
+  test('stance before partner profile waits, then translates after partner profile', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    expect((await svc.view(roomId, tA)).stage).toBe('profile');
+    await svc.act(roomId, tA, { type: 'submitProfile', hurtBy: 'a', hearWell: 'b' });
+    const waiting = await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    expect(waiting.stage).toBe('waiting_translation');
+    expect(ai.calls.translate).toHaveLength(0);
+
+    await svc.act(roomId, tB, { type: 'submitProfile', hurtBy: 'B상처', hearWell: 'B잘들림' });
+    expect((await svc.view(roomId, tA)).stage).toBe('waiting_translation');
+    await flush();
+    expect(ai.calls.translate[0]).toMatchObject({
+      original: 'A 원문',
+      recipientProfile: { hurtBy: 'B상처', hearWell: 'B잘들림' },
+    });
+    expect((await svc.view(roomId, tA)).stage).toBe('review');
+  });
+
+  test('skipped partner gets a translation without profile', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    const v = await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    expect(v.stage).toBe('review');
+    expect(ai.calls.translate[0].recipientProfile).toBeNull();
+    await flush();
+  });
+
+  test('pending saved after partner decided still gets translated', async () => {
+    const { svc, store, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    const stale = await store.get(roomId);
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    vi.spyOn(store, 'get').mockResolvedValueOnce(stale);
+    expect((await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' })).stage).toBe('waiting_translation');
+    await flush();
+    expect(ai.calls.translate).toHaveLength(1);
+    expect((await svc.view(roomId, tA)).stage).toBe('review');
+  });
+
+  test('deferred translation failure marks pending failed and retry translates', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    ai.translateImpl = async () => {
+      throw new AiUnavailableError();
+    };
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    expect((await svc.view(roomId, tA)).pending).toEqual({ original: 'A 원문', failed: true });
+    ai.translateImpl = async () => ({ safety: 'ok', translation: { text: '번역', changes: [] } });
+    const v = await svc.act(roomId, tA, { type: 'submitStance', text: 'A 원문' });
+    expect(v).toMatchObject({ stage: 'review', pending: null });
+  });
+
+  test('blocked deferred translation counts toward closing', async () => {
+    const { svc, ai, flush } = setup();
+    const { roomId, tA, tB } = await joined(svc);
+    await svc.act(roomId, tA, { type: 'skipProfile' });
+    await svc.act(roomId, tA, { type: 'submitStance', text: '위협' });
+    ai.translateImpl = async () => ({ safety: 'blocked', category: 'threat' });
+    await svc.act(roomId, tB, { type: 'skipProfile' });
+    await flush();
+    expect(await svc.view(roomId, tA)).toMatchObject({ stage: 'blocked', rewritesLeft: 2 });
+  });
+});

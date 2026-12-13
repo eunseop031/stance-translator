@@ -7,12 +7,17 @@ import {
   declineClarification,
   isExpired,
   joinRoom,
+  markPendingFailed,
   otherSide,
+  profileDecided,
+  recordPendingResult,
   recordStanceResult,
   recordSupplementResult,
   requestClarification,
   requireParticipant,
+  savePendingStance,
   setSharedWant,
+  skipProfile,
   submitProfile,
 } from '@/domain/transitions';
 import type { Room, Side, TranslateResult } from '@/domain/types';
@@ -157,21 +162,68 @@ export function createRoomService(deps: Deps) {
     job.record(room, side, job.original, PLACEHOLDER_RESULT);
 
     const recipient = requireParticipant(room, otherSide(side));
-    if (recipient.profile === null) throw new DomainError('invalid_state', '상대 프로필이 없어요');
+    if (!profileDecided(recipient)) {
+      if (action.type !== 'submitStance') throw new DomainError('invalid_state', '상대 프로필이 없어요');
+      // 상대 프로필을 기다리는 원문으로 저장하고, 상대가 정해지면 응답 뒤에 번역한다
+      const { after } = await mutate(roomId, (latest) => savePendingStance(latest, side, job.original));
+      schedulePending(roomId, after);
+      return after;
+    }
     const c = recipient.clarification;
-    const input: TranslateInput = {
-      original: job.original,
-      recipientProfile: recipient.profile === 'skipped' ? null : recipient.profile,
-      relationship: room.relationship,
-      hierarchy: toPromptHierarchy(room.hierarchy, side),
+    const input = buildInput(room, side, job.original, {
       previousTranslation: job.previousTranslation,
       clarification: job.record === recordSupplementResult && c ? { phrase: c.phrase, question: c.question } : null,
-    };
+    });
     const result = await ai.translate(input);
 
     const { after } = await mutate(roomId, (latest) =>
       job.record(latest, side, job.original, result),
     );
+    return after;
+  }
+
+  function buildInput(room: Room, side: Side, original: string, extra: Partial<TranslateInput> = {}): TranslateInput {
+    const recipient = requireParticipant(room, otherSide(side));
+    return {
+      original,
+      recipientProfile: recipient.profile === 'skipped' ? null : recipient.profile,
+      relationship: room.relationship,
+      hierarchy: toPromptHierarchy(room.hierarchy, side),
+      previousTranslation: null,
+      clarification: null,
+      ...extra,
+    };
+  }
+
+  /** 저장된 방에서 번역을 기다리는 쪽마다 응답 뒤 번역을 예약한다. */
+  function schedulePending(roomId: string, room: Room): void {
+    for (const side of ['A', 'B'] as const) {
+      const me = room.participants[side];
+      if (me?.pendingOriginal && !me.pendingFailed && profileDecided(room.participants[otherSide(side)])) {
+        later('기다리던 원문 번역', () => translatePending(roomId, side));
+      }
+    }
+  }
+
+  async function translatePending(roomId: string, side: Side): Promise<void> {
+    const { room } = await load(roomId);
+    const me = room.participants[side];
+    const original = me?.pendingOriginal;
+    if (!me || !original || me.pendingFailed || !profileDecided(room.participants[otherSide(side)])) return;
+    let result: TranslateResult;
+    try {
+      result = await ai.translate(buildInput(room, side, original));
+    } catch (e) {
+      if (!(e instanceof AiUnavailableError)) throw e;
+      await mutate(roomId, (latest) => markPendingFailed(latest, side, original));
+      return;
+    }
+    await mutate(roomId, (latest) => recordPendingResult(latest, side, original, result));
+  }
+
+  async function decideProfile(roomId: string, fn: (r: Room) => Room): Promise<Room> {
+    const { after } = await mutate(roomId, fn);
+    schedulePending(roomId, after);
     return after;
   }
 
@@ -203,7 +255,9 @@ export function createRoomService(deps: Deps) {
     const apply = async (fn: (r: Room) => Room) => (await mutate(roomId, fn)).after;
     switch (action.type) {
       case 'submitProfile':
-        return apply((r) => submitProfile(r, side, { hurtBy: action.hurtBy, hearWell: action.hearWell }));
+        return decideProfile(roomId, (r) => submitProfile(r, side, { hurtBy: action.hurtBy, hearWell: action.hearWell }));
+      case 'skipProfile':
+        return decideProfile(roomId, (r) => skipProfile(r, side));
       case 'submitStance':
       case 'submitSupplement':
       case 'retranslate':

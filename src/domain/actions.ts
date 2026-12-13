@@ -6,6 +6,7 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 
 export type Action =
   | { type: 'submitProfile'; hurtBy: string; hearWell: string }
+  | { type: 'skipProfile' }
   | { type: 'submitStance'; text: string }
   | { type: 'retranslate' }
   | { type: 'approve' }
@@ -15,6 +16,7 @@ export type Action =
 
 export const actionSchema: z.ZodType<Action> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('submitProfile'), hurtBy: text(200), hearWell: text(200) }),
+  z.object({ type: z.literal('skipProfile') }),
   z.object({ type: z.literal('submitStance'), text: text(1000) }),
   z.object({ type: z.literal('retranslate') }),
   z.object({ type: z.literal('approve') }),

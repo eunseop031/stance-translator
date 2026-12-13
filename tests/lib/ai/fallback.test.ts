@@ -68,6 +68,18 @@ describe('withDemoFallback', () => {
     expect(result).toEqual({ safety: 'ok', translation: DEMO_RESPONSES.translations[keyA] });
   });
 
+  test('on unavailable, a skipped recipient gets no profileBasis', async () => {
+    const client = withDemoFallback(failingClient());
+    const result = await client.translate({ ...inputFor(DEMO_SCRIPT.A.stance), recipientProfile: null });
+    if (result.safety !== 'ok') throw new Error('expected ok');
+    expect(result.translation.changes.length).toBeGreaterThan(0);
+    expect(result.translation.changes.every((c) => c.profileBasis === null)).toBe(true);
+    // 프로필이 있으면 저장된 근거를 그대로 쓴다
+    const withProfile = await client.translate(inputFor(DEMO_SCRIPT.A.stance));
+    if (withProfile.safety !== 'ok') throw new Error('expected ok');
+    expect(withProfile.translation.changes.some((c) => c.profileBasis !== null)).toBe(true);
+  });
+
   test('on unavailable, retranslation and supplement also use the stored response', async () => {
     const client = withDemoFallback(failingClient());
     const retry = await client.translate({

@@ -123,7 +123,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         </>
       );
       break;
-    case 'waiting_profile':
+    case 'waiting_translation':
     case 'waiting_review':
       content = <PartnerWaiting partnerStage={view.partnerStage} />;
       break;

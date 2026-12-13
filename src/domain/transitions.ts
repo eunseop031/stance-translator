@@ -18,7 +18,14 @@ const newParticipant = (token: string): Participant => ({
   blockedCount: 0,
   blocked: false,
   clarification: null,
+  pendingOriginal: null,
+  pendingFailed: false,
 });
+
+/** 참가자가 있고 프로필을 냈거나 건너뛰었는가. */
+export function profileDecided(p: Participant | null): boolean {
+  return p !== null && p.profile !== null;
+}
 
 export function otherSide(side: Side): Side {
   return side === 'A' ? 'B' : 'A';
@@ -68,21 +75,29 @@ export function joinRoom(room: Room, tokenB: string): Room {
   if (room.phase !== 'created') throw new DomainError('invalid_state');
   return {
     ...room,
-    phase: 'profiling',
+    phase: 'writing',
     participants: { ...room.participants, B: newParticipant(tokenB) },
   };
 }
 
-export function submitProfile(room: Room, side: Side, profile: Profile): Room {
-  if (room.phase !== 'profiling') throw new DomainError('invalid_state');
+function requireUndecidedProfile(room: Room, side: Side): Participant {
+  if (room.phase !== 'writing') throw new DomainError('invalid_state');
   const me = requireParticipant(room, side);
-  if (me.profile) throw new DomainError('invalid_state', '이미 프로필을 냈어요');
+  if (me.profile !== null) throw new DomainError('invalid_state', '이미 프로필을 정했어요');
+  return me;
+}
+
+export function submitProfile(room: Room, side: Side, profile: Profile): Room {
+  const me = requireUndecidedProfile(room, side);
   if (!profile.hurtBy.trim() || !profile.hearWell.trim()) {
     throw new DomainError('invalid_input', '프로필을 채워 주세요');
   }
-  const next = withParticipant(room, side, { ...me, profile: { ...profile } });
-  const both = next.participants.A.profile && next.participants.B?.profile;
-  return { ...next, phase: both ? 'writing' : 'profiling' };
+  return withParticipant(room, side, { ...me, profile: { ...profile } });
+}
+
+export function skipProfile(room: Room, side: Side): Room {
+  const me = requireUndecidedProfile(room, side);
+  return withParticipant(room, side, { ...me, profile: 'skipped' });
 }
 
 const MAX_BLOCKS = 3;
@@ -94,6 +109,39 @@ function applyBlocked(room: Room, side: Side, me: Participant): Room {
   return blockedCount >= MAX_BLOCKS ? { ...next, phase: 'closed' } : next;
 }
 
+/** 상대 프로필이 아직이라 번역을 미룰 원문을 저장한다. 상대 프로필은 검사하지 않는다(경쟁은 서비스가 처리). */
+export function savePendingStance(room: Room, side: Side, original: string): Room {
+  if (room.phase !== 'writing') throw new DomainError('invalid_state');
+  const me = requireParticipant(room, side);
+  if (!profileDecided(me)) throw new DomainError('invalid_state', '먼저 프로필을 정해 주세요');
+  if (me.stance !== null) throw new DomainError('invalid_state', '이미 입장이 있어요');
+  return withParticipant(room, side, { ...me, pendingOriginal: original, pendingFailed: false });
+}
+
+function requirePending(room: Room, side: Side, original: string): Participant {
+  if (room.phase !== 'writing') throw new DomainError('invalid_state');
+  const me = requireParticipant(room, side);
+  if (me.pendingOriginal === null || me.pendingOriginal !== original) {
+    throw new DomainError('invalid_state', '기다리는 원문이 아니에요');
+  }
+  return me;
+}
+
+export function markPendingFailed(room: Room, side: Side, original: string): Room {
+  const me = requirePending(room, side, original);
+  return withParticipant(room, side, { ...me, pendingFailed: true });
+}
+
+export function recordPendingResult(
+  room: Room,
+  side: Side,
+  original: string,
+  result: TranslateResult,
+): Room {
+  requirePending(room, side, original);
+  return recordStanceResult(room, side, original, result);
+}
+
 export function recordStanceResult(
   room: Room,
   side: Side,
@@ -102,6 +150,7 @@ export function recordStanceResult(
 ): Room {
   if (room.phase !== 'writing') throw new DomainError('invalid_state');
   const me = requireParticipant(room, side);
+  if (!profileDecided(me)) throw new DomainError('invalid_state', '먼저 프로필을 정해 주세요');
   if (me.stance?.approved) throw new DomainError('invalid_state', '이미 승인했어요');
   if (result.safety === 'ok') {
     const stance: Draft = {
@@ -109,9 +158,15 @@ export function recordStanceResult(
       translation: result.translation,
       approved: false,
     };
-    return withParticipant(room, side, { ...me, stance, blocked: false });
+    return withParticipant(room, side, {
+      ...me,
+      stance,
+      blocked: false,
+      pendingOriginal: null,
+      pendingFailed: false,
+    });
   }
-  return applyBlocked(room, side, { ...me, stance: null });
+  return applyBlocked(room, side, { ...me, stance: null, pendingOriginal: null, pendingFailed: false });
 }
 
 export function approveDraft(room: Room, side: Side): Room {

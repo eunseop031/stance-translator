@@ -157,11 +157,11 @@ export function createRoomService(deps: Deps) {
     job.record(room, side, job.original, PLACEHOLDER_RESULT);
 
     const recipient = requireParticipant(room, otherSide(side));
-    if (!recipient.profile) throw new DomainError('invalid_state', '상대 프로필이 없어요');
+    if (recipient.profile === null) throw new DomainError('invalid_state', '상대 프로필이 없어요');
     const c = recipient.clarification;
     const input: TranslateInput = {
       original: job.original,
-      recipientProfile: recipient.profile,
+      recipientProfile: recipient.profile === 'skipped' ? null : recipient.profile,
       relationship: room.relationship,
       hierarchy: toPromptHierarchy(room.hierarchy, side),
       previousTranslation: job.previousTranslation,

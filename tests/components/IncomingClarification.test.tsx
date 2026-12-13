@@ -18,7 +18,7 @@ const draft = {
 const base: RoomView = {
   roomId: 'r1', me: 'A', stage: 'delivered', partnerStage: 'done',
   relationship: { kind: 'friend', customLabel: null }, hierarchy: null,
-  rewritesLeft: 3, myDraft: null,
+  rewritesLeft: 3, myDraft: null, pending: null,
   received: { text: DEMO_RESPONSES.translations[normalizeKey(DEMO_SCRIPT.B.stance)].text },
   sharedWant: null,
   myRequest: null,

@@ -9,7 +9,7 @@ afterEach(cleanup);
 const base: RoomView = {
   roomId: 'r1', me: 'B', stage: 'delivered', partnerStage: 'done',
   relationship: { kind: 'friend', customLabel: null }, hierarchy: null,
-  rewritesLeft: 3, myDraft: null,
+  rewritesLeft: 3, myDraft: null, pending: null,
   received: { text: '서운했어.' },
   sharedWant: '둘 다 편하게 지내고 싶어해요.',
   myRequest: null, incoming: null,

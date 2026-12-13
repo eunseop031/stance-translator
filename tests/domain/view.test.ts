@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Draft, Room, Side } from '@/domain/types';
 import { viewFor } from '@/domain/view';
+import { savePendingStance, skipProfile } from '@/domain/transitions';
 import { clarifyingRoom, deliveredRoom, roomInPhase, writingRoomWithStances } from './fixtures';
 
 const secretDraft = (original: string, approved: boolean): Draft => ({
@@ -98,12 +99,6 @@ describe('viewFor', () => {
   test('stages follow phase and own state', () => {
     expect(viewFor(roomInPhase('created'), 'A').stage).toBe('waiting_join');
     expect(viewFor(roomInPhase('created'), 'A').partnerStage).toBe('not_joined');
-    const prof = roomInPhase('profiling');
-    expect(viewFor(prof, 'A').stage).toBe('profile');
-    prof.participants.A.profile = { hurtBy: 'a', hearWell: 'b' };
-    expect(viewFor(prof, 'A').stage).toBe('waiting_profile');
-    expect(viewFor(prof, 'B').partnerStage).toBe('done');
-    expect(viewFor(prof, 'A').partnerStage).toBe('profile');
     const w = roomInPhase('writing');
     expect(viewFor(w, 'A').stage).toBe('write');
     const r = writingRoomWithStances();
@@ -169,4 +164,17 @@ describe('viewFor', () => {
     v.myDraft!.translation.changes.pop();
     expect(room.participants.A.stance!.translation.changes).toHaveLength(1);
   });
+});
+
+test('stages: profile → write → waiting_translation, partner stage follows', () => {
+  const r = roomInPhase('writing', { profiles: false });
+  expect(viewFor(r, 'A').stage).toBe('profile');
+  expect(viewFor(r, 'B').partnerStage).toBe('profile');
+  const s = skipProfile(r, 'A');
+  expect(viewFor(s, 'A').stage).toBe('write');
+  expect(viewFor(s, 'B').partnerStage).toBe('writing');
+  const p = savePendingStance(s, 'A', '비밀 원문');
+  expect(viewFor(p, 'A')).toMatchObject({ stage: 'waiting_translation', pending: { original: '비밀 원문', failed: false } });
+  expect(viewFor(p, 'B').pending).toBeNull();
+  expect(JSON.stringify(viewFor(p, 'B'))).not.toContain('비밀 원문');
 });

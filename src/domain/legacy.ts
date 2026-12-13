@@ -12,5 +12,14 @@ export function upgradeRoom(raw: unknown): Room {
   if (room.phase === 'revealed') room.phase = 'delivered';
   for (const side of ['A', 'B']) delete room.participants?.[side]?.revealConsent;
 
+  // 프로필 단계 합치기: profiling은 writing으로, 기다리는 원문 필드는 기본값을 채운다
+  if (room.phase === 'profiling') room.phase = 'writing';
+  for (const side of ['A', 'B']) {
+    const p = room.participants?.[side];
+    if (!p) continue;
+    p.pendingOriginal = p.pendingOriginal ?? null;
+    p.pendingFailed = p.pendingFailed ?? false;
+  }
+
   return room as Room;
 }

@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { approveDraft, currentDraftOf, recordStanceResult } from '@/domain/transitions';
+import {
+  approveDraft,
+  currentDraftOf,
+  markPendingFailed,
+  recordPendingResult,
+  recordStanceResult,
+  savePendingStance,
+  skipProfile,
+} from '@/domain/transitions';
 import type { TranslateResult } from '@/domain/types';
 import { roomInPhase, writingRoomWithStances } from './fixtures';
 
@@ -63,7 +71,7 @@ describe('recordStanceResult', () => {
   });
 
   test('outside writing phase is invalid_state', () => {
-    expect(() => recordStanceResult(roomInPhase('profiling'), 'A', 'x', OK)).toThrow(invalidState);
+    expect(() => recordStanceResult(roomInPhase('created'), 'A', 'x', OK)).toThrow(invalidState);
   });
 
   test('does not mutate the input room', () => {
@@ -99,7 +107,7 @@ describe('approveDraft', () => {
   });
 
   test('outside writing phase is invalid_state', () => {
-    expect(() => approveDraft(roomInPhase('profiling'), 'A')).toThrow(invalidState);
+    expect(() => approveDraft(roomInPhase('created'), 'A')).toThrow(invalidState);
   });
 });
 
@@ -111,6 +119,35 @@ describe('currentDraftOf', () => {
   });
 
   test('null outside writing', () => {
-    expect(currentDraftOf(roomInPhase('profiling'), 'A')).toBeNull();
+    expect(currentDraftOf(roomInPhase('created'), 'A')).toBeNull();
+  });
+});
+
+describe('pending stance', () => {
+  const undecided = () => roomInPhase('writing', { profiles: false });
+  test('pending stance is saved, failed, then translated', () => {
+    const r = skipProfile(undecided(), 'A');
+    const p = savePendingStance(r, 'A', '원문');
+    expect(p.participants.A).toMatchObject({ pendingOriginal: '원문', pendingFailed: false, stance: null });
+    const f = markPendingFailed(p, 'A', '원문');
+    expect(f.participants.A.pendingFailed).toBe(true);
+    const done = recordPendingResult(f, 'A', '원문', OK);
+    expect(done.participants.A).toMatchObject({ pendingOriginal: null, pendingFailed: false, stance: { original: '원문' } });
+    expect(() => recordPendingResult(done, 'A', '원문', OK)).toThrow(invalidState);
+  });
+  test('pending result needs the same original', () => {
+    const p = savePendingStance(skipProfile(undecided(), 'A'), 'A', '원문');
+    expect(() => recordPendingResult(p, 'A', '다른 글', OK)).toThrow(invalidState);
+    expect(() => markPendingFailed(p, 'A', '다른 글')).toThrow(invalidState);
+  });
+  test('blocked pending result counts and clears pending', () => {
+    const p = savePendingStance(skipProfile(undecided(), 'A'), 'A', '원문');
+    const b = recordPendingResult(p, 'A', '원문', BLOCK);
+    expect(b.participants.A).toMatchObject({ pendingOriginal: null, blocked: true, blockedCount: 1 });
+  });
+  test('writing requires my own profile decision first', () => {
+    const r = undecided();
+    expect(() => savePendingStance(r, 'A', '원문')).toThrow(invalidState);
+    expect(() => recordStanceResult(r, 'A', '원문', OK)).toThrow(invalidState);
   });
 });

@@ -19,7 +19,7 @@ test('full exchange: create → join → profiles → stances → approve → cl
   expect(await stages()).toEqual(['profile', 'profile']);
 
   await svc.act(roomId, tA, { type: 'submitProfile', hurtBy: '  무시하는 말 ', hearWell: '천천히 말해 주기' });
-  expect(await stages()).toEqual(['waiting_profile', 'profile']);
+  expect(await stages()).toEqual(['write', 'profile']);
   await svc.act(roomId, tB, { type: 'submitProfile', hurtBy: '비꼬는 말', hearWell: '구체적으로 말해 주기' });
   expect(await stages()).toEqual(['write', 'write']);
 
